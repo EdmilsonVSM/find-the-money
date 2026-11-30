@@ -114,7 +114,7 @@ button{font-family:inherit;cursor:pointer}
         <div class="chips" id="chips" role="group" aria-label="Filtrar por banco" style="margin-top:0"></div>
         <div class="row"><b id="count">Caixas disponíveis</b><span id="taxa"></span></div>
         <div id="cards"></div>
-        <p class="note">Dados dos ATMs: OpenStreetMap. O estado com ou sem dinheiro é apenas uma simulação para a demonstração.</p>
+        <p class="note"><span id="srcnote"></span> O estado com ou sem dinheiro é apenas uma simulação para a demonstração.</p>
       </div>
     </section>
 
@@ -127,16 +127,17 @@ button{font-family:inherit;cursor:pointer}
 <script>
 // ---- Configuração: tudo o que muda fica aqui ----
 const CONFIG = {
+  googleKey: "",                  // cole aqui a chave do Google (Maps Demo Key). Vazio = usa OpenStreetMap
   price: 12.3,                    // custo por consulta, em kz
   startBalance: 5000,             // saldo de teste
   fallback: [-8.8383, 13.2344],   // Luanda, usado se a localização falhar
   minZoom: 14,                    // zoom mínimo para pesquisar ATMs
-  overpass: [                     // se um falhar, tenta o seguinte
+  overpass: [                     // plano B dos ATMs (OpenStreetMap); tenta os três ao mesmo tempo
     "https://overpass-api.de/api/interpreter",
     "https://overpass.kumi.systems/api/interpreter",
     "https://overpass.private.coffee/api/interpreter"
   ],
-  tiles: "https://tile.openstreetmap.org/{z}/{x}/{y}.png" // OpenStreetMap, sem chave
+  tiles: "https://tile.openstreetmap.org/{z}/{x}/{y}.png"
 };
 
 // Carteira de teste: imita a ligação que a SóMoney fará no módulo real
@@ -149,69 +150,168 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmt = n => n.toLocaleString("pt-PT",{maximumFractionDigits:2}) + " kz";
 const km = m => m < 1000 ? Math.round(m/10)*10 + " m" : (m/1000).toFixed(1).replace(".",",") + " km";
-let all = [], bank = "Todos", searched = false, busy = false, origin = CONFIG.fallback, me = null, meMarker = null, cur = null, map, map2, layer, refN = 0;
+const wait = ms => new Promise(r => setTimeout(r, ms));
+let all = [], bank = "Todos", searched = false, busy = false, origin = CONFIG.fallback, me = null, cur = null, refN = 0, P = null;
 
 function show(v){
   document.querySelectorAll(".view").forEach(e => e.classList.toggle("on", e.id === "v-" + v));
   $("phone").dataset.v = v;
-  if (v === "list" && map) setTimeout(() => map.invalidateSize(), 50);
+  if (v === "list" && P) setTimeout(() => P.refresh(), 50);
 }
 function renderBal(){ $("bal").textContent = fmt(wallet.balance); }
 function say(msg, ms){ const t = $("toast"); t.textContent = msg; t.style.display = "block"; clearTimeout(say.t); say.t = setTimeout(() => t.style.display = "none", ms || 6000); }
-
 function dist(a,b){
   const R=6371000, t=x=>x*Math.PI/180, dLa=t(b[0]-a[0]), dLo=t(b[1]-a[1]);
   const h=Math.sin(dLa/2)**2+Math.cos(t(a[0]))*Math.cos(t(b[0]))*Math.sin(dLo/2)**2;
   return 2*R*Math.asin(Math.sqrt(h));
 }
 // Estado SIMULADO. O estado real virá do código do recibo do ATM, numa fase posterior.
-function status(id){ const n = parseInt(String(id).replace(/\D/g,"").slice(-3),10) % 10; return n < 5 ? ["Disponível","t-ok"] : n < 7 ? ["Poucas notas","t-low"] : ["Sem dinheiro","t-no"]; }
+function status(id){ const n = parseInt(String(id).replace(/\D/g,"").slice(-3),10) % 10 || 0; return n < 5 ? ["Disponível","t-ok"] : n < 7 ? ["Poucas notas","t-low"] : ["Sem dinheiro","t-no"]; }
+const colors = {"t-ok":"#14805e","t-low":"#d99a10","t-no":"#b3392f"};
+function mk(id,lat,lon,bankName,place,hours){ return {id, lat, lon, bank:(bankName||"ATM").trim(), place:place||"", hours:hours||"Não indicado", dist:dist(origin,[lat,lon]), st:status(id)}; }
 
-function toAtm(e){
-  const lat = e.lat ?? e.center?.lat, lon = e.lon ?? e.center?.lon, t = e.tags || {};
-  if (lat == null) return null;
-  const id = e.type[0] + e.id;
-  const h = t.opening_hours === "24/7" ? "24h" : (t.opening_hours || "Não indicado");
-  return {id, lat, lon, bank:(t.operator || t.brand || t.name || "Banco não indicado").trim(),
-          place:t["addr:street"] || t["addr:full"] || "", hours:h, dist:dist(origin,[lat,lon]), st:status(id)};
-}
-
-// ---- Localização: o ponto azul aparece logo que o telemóvel dá a posição ----
+// =================== MAPA: duas peças trocáveis (Google e OpenStreetMap) ===================
+const OFF = [{featureType:"poi",stylers:[{visibility:"off"}]},{featureType:"transit",stylers:[{visibility:"off"}]}];
+function pin(c){ return L.divIcon({className:"",html:'<div class="pin" style="background:' + c + '"></div>',iconSize:[24,24],iconAnchor:[12,24]}); }
 const meIcon = L.divIcon({className:"",html:'<div class="me"></div>',iconSize:[16,16],iconAnchor:[8,8]});
+function pinUrl(c){ return "data:image/svg+xml;utf-8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="34" height="42" viewBox="0 0 34 42"><path d="M17 41C17 41 3 27 3 16a14 14 0 0 1 28 0c0 11-14 25-14 25z" fill="' + c + '" stroke="#fff" stroke-width="3"/><circle cx="17" cy="16" r="5" fill="#fff"/></svg>'); }
+
+const osm = {
+  name:"osm",
+  async init(el,c,z,onMove){
+    this.map = L.map(el,{zoomControl:false}).setView(c,z);
+    L.tileLayer(CONFIG.tiles,{maxZoom:19,attribution:"© OpenStreetMap"}).addTo(this.map);
+    this.layer = L.layerGroup().addTo(this.map); this.m = null;
+    this.map.on("movestart click", onMove);
+  },
+  view(c,z){ this.map.setView(c, z || this.map.getZoom()); },
+  zoom(){ return this.map.getZoom(); }, setZoom(z){ this.map.setZoom(z); },
+  settle(){ return wait(150); },
+  bounds(){ const b = this.map.getBounds(); return {s:b.getSouth(),w:b.getWest(),n:b.getNorth(),e:b.getEast()}; },
+  center(){ const c = this.map.getCenter(); return [c.lat,c.lng]; },
+  clear(){ this.layer.clearLayers(); },
+  atm(a,color,fn){ L.marker([a.lat,a.lon],{icon:pin(color)}).addTo(this.layer).on("click",fn); },
+  me(c){ if (this.m) this.m.setLatLng(c); else this.m = L.marker(c,{icon:meIcon,zIndexOffset:1000}).addTo(this.map); },
+  mini(el,a,color){
+    if (this.mm) this.mm.remove();
+    this.mm = L.map(el,{zoomControl:false,attributionControl:false}).setView([a.lat,a.lon],16);
+    L.tileLayer(CONFIG.tiles,{maxZoom:19}).addTo(this.mm);
+    L.marker([a.lat,a.lon],{icon:pin(color)}).addTo(this.mm);
+    setTimeout(() => this.mm.invalidateSize(), 80);
+  },
+  refresh(){ this.map.invalidateSize(); }
+};
+
+function loadGoogle(){
+  return new Promise((res,rej) => {
+    if (window.google && google.maps) return res();
+    window.__gmOk = () => res();
+    const s = document.createElement("script");
+    s.src = "https://maps.googleapis.com/maps/api/js?key=" + encodeURIComponent(CONFIG.googleKey) + "&loading=async&v=weekly&callback=__gmOk";
+    s.async = true; s.onerror = () => rej(new Error("gmaps")); document.head.appendChild(s);
+    setTimeout(() => rej(new Error("timeout")), 10000);
+  });
+}
+const google_ = {
+  name:"google",
+  async init(el,c,z,onMove){
+    await loadGoogle();
+    const {Map:GMap} = await google.maps.importLibrary("maps"); this.GMap = GMap;
+    await google.maps.importLibrary("places");
+    this.map = new GMap(el,{center:{lat:c[0],lng:c[1]},zoom:z,disableDefaultUI:true,gestureHandling:"greedy",clickableIcons:false,styles:OFF});
+    this.markers = []; this.m = null;
+    this.map.addListener("dragstart", onMove); this.map.addListener("click", onMove);
+  },
+  view(c,z){ this.map.setCenter({lat:c[0],lng:c[1]}); if (z) this.map.setZoom(z); },
+  zoom(){ return this.map.getZoom(); }, setZoom(z){ this.map.setZoom(z); },
+  settle(){ return wait(500); },
+  bounds(){ const b = this.map.getBounds(), ne = b.getNorthEast(), sw = b.getSouthWest(); return {s:sw.lat(),w:sw.lng(),n:ne.lat(),e:ne.lng()}; },
+  center(){ const c = this.map.getCenter(); return [c.lat(),c.lng()]; },
+  clear(){ this.markers.forEach(m => m.setMap(null)); this.markers = []; },
+  atm(a,color,fn){
+    const m = new google.maps.Marker({map:this.map,position:{lat:a.lat,lng:a.lon},icon:{url:pinUrl(color),scaledSize:new google.maps.Size(34,42),anchor:new google.maps.Point(17,42)}});
+    m.addListener("click", fn); this.markers.push(m);
+  },
+  me(c){
+    const pos = {lat:c[0],lng:c[1]};
+    if (this.m) this.m.setPosition(pos);
+    else this.m = new google.maps.Marker({map:this.map,position:pos,zIndex:999,icon:{path:google.maps.SymbolPath.CIRCLE,scale:8,fillColor:"#1b4fd8",fillOpacity:1,strokeColor:"#fff",strokeWeight:3}});
+  },
+  mini(el,a,color){
+    const pos = {lat:a.lat,lng:a.lon};
+    const mm = new this.GMap(el,{center:pos,zoom:16,disableDefaultUI:true,gestureHandling:"cooperative",clickableIcons:false,styles:OFF});
+    new google.maps.Marker({map:mm,position:pos,icon:{url:pinUrl(color),scaledSize:new google.maps.Size(34,42),anchor:new google.maps.Point(17,42)}});
+  },
+  refresh(){ google.maps.event.trigger(this.map,"resize"); }
+};
+const onMove = () => { $("sugg").style.display = "none"; };
+
+// se o Google recusar a chave, passa para o OpenStreetMap sem partir a demo
+window.gm_authFailure = async () => {
+  if (!P || P.name !== "google") return;
+  const c = P.center();
+  $("map").innerHTML = ""; $("map").className = ""; $("map").removeAttribute("style");
+  P = osm; await P.init($("map"),c,15,onMove);
+  $("srcnote").textContent = "Dados dos ATMs: OpenStreetMap.";
+  if (me) P.me(me);
+  renderList();
+  say("O Google recusou a chave (confirme restrições e APIs). A usar OpenStreetMap.", 9000);
+};
+
+// =================== LOCALIZAÇÃO ===================
 function locate(){
   return new Promise(res => {
     if (!navigator.geolocation) return res(null);
     navigator.geolocation.getCurrentPosition(p => {
       me = [p.coords.latitude, p.coords.longitude];
-      if (meMarker) meMarker.setLatLng(me); else meMarker = L.marker(me,{icon:meIcon,zIndexOffset:1000}).addTo(map);
-      $("loc").textContent = "Perto de ti";
-      res(me);
+      P.me(me); $("loc").textContent = "Perto de ti"; res(me);
     }, () => res(null), {enableHighAccuracy:true, timeout:12000, maximumAge:30000});
   });
 }
 $("locate").onclick = async () => {
   const p = await locate();
-  if (p){ map.setView(p,16); setTimeout(searchAtms,400); }
+  if (p){ P.view(p,16); searchAtms(); }
   else say("Não foi possível obter a localização. Permita-a nas definições do Chrome ou procure um local na caixa de cima. Se abriu o link dentro do WhatsApp, abra no Chrome.", 9000);
 };
 
-// ---- Procurar um local (ex.: Talatona) ----
+// =================== PROCURAR UM LOCAL ===================
 async function findPlace(){
   const q = $("q").value.trim(); if (!q) return;
   const box = $("sugg"); box.style.display = "block"; box.innerHTML = "<button>A procurar…</button>";
-  try{
-    const r = await fetch("https://nominatim.openstreetmap.org/search?format=json&limit=5&countrycodes=ao&accept-language=pt&q=" + encodeURIComponent(q));
-    const j = await r.json();
-    if (!j.length){ box.innerHTML = "<button>Nenhum local encontrado. Tente outro nome.</button>"; return; }
-    box.innerHTML = "";
-    j.forEach(x => { const b = document.createElement("button"); b.textContent = x.display_name.split(",").slice(0,3).join(", ");
-      b.onclick = () => { box.style.display = "none"; map.setView([+x.lat,+x.lon],16); setTimeout(searchAtms,500); }; box.appendChild(b); });
-  }catch(e){ box.innerHTML = "<button>Sem ligação à pesquisa de locais. Mova o mapa e toque em “Pesquisar ATMs neste mapa”.</button>"; }
+  let items = null;
+  if (P.name === "google"){
+    try{
+      const {Place} = await google.maps.importLibrary("places");
+      const {places} = await Place.searchByText({textQuery:q + ", Angola", fields:["displayName","location","formattedAddress"], region:"ao", maxResultCount:5});
+      items = places.map(x => ({name:(x.displayName || "") + (x.formattedAddress ? ", " + x.formattedAddress : ""), lat:x.location.lat(), lon:x.location.lng()}));
+    }catch(e){ items = null; }
+  }
+  if (!items){
+    try{
+      const r = await fetch("https://nominatim.openstreetmap.org/search?format=json&limit=5&countrycodes=ao&accept-language=pt&q=" + encodeURIComponent(q));
+      items = (await r.json()).map(x => ({name:x.display_name, lat:+x.lat, lon:+x.lon}));
+    }catch(e){ box.innerHTML = "<button>Sem ligação à pesquisa de locais. Mova o mapa e toque em “Pesquisar ATMs neste mapa”.</button>"; return; }
+  }
+  if (!items.length){ box.innerHTML = "<button>Nenhum local encontrado. Tente outro nome.</button>"; return; }
+  box.innerHTML = "";
+  items.forEach(x => { const b = document.createElement("button"); b.textContent = x.name.split(",").slice(0,3).join(", ");
+    b.onclick = () => { box.style.display = "none"; P.view([x.lat,x.lon],16); searchAtms(); }; box.appendChild(b); });
 }
 $("qgo").onclick = findPlace;
 $("q").addEventListener("keydown", e => { if (e.key === "Enter") findPlace(); });
 
-// ---- Pesquisar ATMs na zona que está no mapa ----
+// =================== PESQUISAR ATMs ===================
+async function googleAtms(){
+  const {Place} = await google.maps.importLibrary("places");
+  const c = P.center(), b = P.bounds();
+  const radius = Math.max(300, Math.min(3000, dist(c,[b.n,b.e])));
+  const {places} = await Place.searchNearby({
+    fields:["id","displayName","location","formattedAddress"],
+    locationRestriction:{center:{lat:c[0],lng:c[1]},radius},
+    includedPrimaryTypes:["atm"], maxResultCount:20, rankPreference:"DISTANCE"
+  });
+  return places.map(x => mk("g" + x.id, x.location.lat(), x.location.lng(), x.displayName, (x.formattedAddress || "").split(",").slice(0,2).join(","), ""));
+}
 async function overpass(q){
   const ctls = [];
   const tries = CONFIG.overpass.map(async u => {
@@ -220,25 +320,34 @@ async function overpass(q){
     try{
       const r = await fetch(u,{method:"POST",body:"data=" + encodeURIComponent(q),signal:c.signal,headers:{"Content-Type":"application/x-www-form-urlencoded"}});
       if (!r.ok) throw new Error("http");
-      const j = await r.json();
-      if (!j.elements) throw new Error("vazio");
+      const j = await r.json(); if (!j.elements) throw new Error("vazio");
       return j.elements;
     } finally { clearTimeout(t); }
   });
   try{ const els = await Promise.any(tries); ctls.forEach(c => c.abort()); return els; }
   catch(e){ throw new Error("overpass"); }
 }
+async function osmAtms(){
+  const bd = P.bounds(), bb = [bd.s,bd.w,bd.n,bd.e].map(x => x.toFixed(5)).join(",");
+  const q = '[out:json][timeout:10];(node["amenity"="atm"](' + bb + ');nwr["atm"="yes"](' + bb + '););out center tags 120;';
+  return (await overpass(q)).map(e => {
+    const lat = e.lat ?? (e.center && e.center.lat), lon = e.lon ?? (e.center && e.center.lon), t = e.tags || {};
+    if (lat == null) return null;
+    return mk(e.type[0] + e.id, lat, lon, t.operator || t.brand || t.name || "Banco não indicado", t["addr:street"] || t["addr:full"], t.opening_hours === "24/7" ? "24h" : t.opening_hours);
+  }).filter(Boolean);
+}
 async function searchAtms(){
   if (busy) return; busy = true;
   const b = $("go"); b.disabled = true; b.classList.add("loading"); $("golbl").textContent = "A procurar…";
   try{
-    if (map.getZoom() < CONFIG.minZoom){ map.setZoom(CONFIG.minZoom); await new Promise(r => setTimeout(r,400)); }
-    const bd = map.getBounds(), bb = [bd.getSouth(),bd.getWest(),bd.getNorth(),bd.getEast()].map(x => x.toFixed(5)).join(",");
-    const q = '[out:json][timeout:10];(node["amenity"="atm"](' + bb + ');nwr["atm"="yes"](' + bb + '););out center tags 120;';
-    const els = await overpass(q);
-    const c = map.getCenter(); origin = me || [c.lat, c.lng];
+    if (P.zoom() < CONFIG.minZoom) P.setZoom(CONFIG.minZoom);
+    await P.settle();
+    origin = me || P.center();
+    let list = null;
+    if (P.name === "google"){ try{ list = await googleAtms(); }catch(e){ console.warn("Google Places falhou, a usar OpenStreetMap:", e); } }
+    if (!list) list = await osmAtms();
     const seen = {};
-    all = els.map(toAtm).filter(Boolean).filter(a => { const k = a.bank + a.lat.toFixed(4) + a.lon.toFixed(4); if (seen[k]) return false; seen[k] = 1; return true; }).sort((a,b) => a.dist - b.dist);
+    all = list.filter(a => { const k = a.bank + a.lat.toFixed(4) + a.lon.toFixed(4); if (seen[k]) return false; seen[k] = 1; return true; }).sort((a,b) => a.dist - b.dist);
     searched = true; bank = "Todos"; renderList();
     if (!all.length) say("Nenhum ATM registado nesta zona do mapa. Mova o mapa ou afaste um pouco o zoom.");
   }catch(e){
@@ -247,9 +356,7 @@ async function searchAtms(){
 }
 $("go").onclick = searchAtms;
 
-function pin(c){ return L.divIcon({className:"",html:'<div class="pin" style="background:' + c + '"></div>',iconSize:[24,24],iconAnchor:[12,24]}); }
-const colors = {"t-ok":"#14805e","t-low":"#d99a10","t-no":"#b3392f"};
-
+// =================== LISTA, DETALHE, RECIBO ===================
 function renderList(){
   const banks = ["Todos", ...new Set(all.map(a => a.bank))];
   $("chips").innerHTML = all.length > 1 ? banks.map(b => '<button class="chip" aria-pressed="' + (b === bank) + '" data-b="' + esc(b) + '">' + esc(b) + '</button>').join("") : "";
@@ -258,19 +365,18 @@ function renderList(){
   $("taxa").textContent = "Taxa: " + fmt(CONFIG.price);
   $("count").textContent = searched ? list.length + " ATMs encontrados" : "Caixas disponíveis";
   $("cards").innerHTML = list.length ? list.slice(0,40).map(a =>
-    '<button class="card" data-id="' + a.id + '"><span><b>' + esc(a.bank) + '</b><span class="pl">' + esc(a.place || "Morada não indicada") + '</span>' +
+    '<button class="card" data-id="' + esc(a.id) + '"><span><b>' + esc(a.bank) + '</b><span class="pl">' + esc(a.place || "Morada não indicada") + '</span>' +
     '<span class="tag ' + a.st[1] + '">' + a.st[0] + '</span><span class="dd">' + km(a.dist) + '</span></span>' +
     '<span class="px">' + fmt(CONFIG.price) + '<small>custo de débito</small></span></button>').join("")
-    : '<div class="empty">' + (searched ? "Nenhum ATM encontrado nesta zona. O OpenStreetMap pode não ter todos os ATMs registados aqui." : "Mova o mapa até à sua zona e toque em “Pesquisar ATMs neste mapa”.") + '</div>';
+    : '<div class="empty">' + (searched ? "Nenhum ATM encontrado nesta zona. Mova o mapa e tente outra vez." : "Mova o mapa até à sua zona e toque em “Pesquisar ATMs neste mapa”.") + '</div>';
   $("cards").querySelectorAll(".card").forEach(c => c.onclick = () => openDetail(all.find(a => a.id === c.dataset.id)));
-  layer.clearLayers();
-  list.forEach(a => L.marker([a.lat,a.lon],{icon:pin(colors[a.st[1]])}).addTo(layer).on("click", () => openDetail(a)));
+  P.clear(); list.forEach(a => P.atm(a, colors[a.st[1]], () => openDetail(a)));
 }
 
 function openDetail(a){
   cur = a; show("detail");
   $("v-detail").innerHTML =
-    '<div class="hero"><button class="back" id="back" aria-label="Voltar">←</button><div id="map2"></div></div>' +
+    '<div class="hero"><button class="back" id="back" aria-label="Voltar">←</button><div id="map2" style="position:absolute;inset:0"></div></div>' +
     '<div class="sheet"><span class="tag ' + a.st[1] + '">' + a.st[0] + ' · simulado</span>' +
     '<h2>' + esc(a.bank) + '</h2><div class="pl">' + esc(a.place || "Morada não indicada") + '</div>' +
     '<div class="facts"><div><small>Distância</small>' + km(a.dist) + '</div><div><small>Horário</small>' + esc(a.hours) + '</div><div><small>Moeda</small>AOA</div></div>' +
@@ -279,11 +385,7 @@ function openDetail(a){
     '<p class="err" id="err" hidden></p><button class="btn" id="conf">Confirmar pesquisa</button></div>';
   $("back").onclick = () => show("list");
   $("conf").onclick = confirmar;
-  if (map2) map2.remove();
-  map2 = L.map("map2",{zoomControl:false,attributionControl:false}).setView([a.lat,a.lon],16);
-  L.tileLayer(CONFIG.tiles,{maxZoom:19}).addTo(map2);
-  L.marker([a.lat,a.lon],{icon:pin(colors[a.st[1]])}).addTo(map2);
-  setTimeout(() => map2.invalidateSize(), 80);
+  P.mini($("map2"), a, colors[a.st[1]]);
 }
 
 function confirmar(){
@@ -298,21 +400,25 @@ function confirmar(){
     '<div class="recibo"><div><span>ATM</span><b>' + esc(a.bank) + '</b></div><div><span>Distância</span><b>' + km(a.dist) + '</b></div>' +
     '<div><span>Taxa</span><b>' + fmt(CONFIG.price) + '</b></div><div><span>Referência</span><b>' + ref + '</b></div></div>' +
     '<div class="acts"><a class="btn light" style="display:block;text-align:center;text-decoration:none" target="_blank" rel="noopener" ' +
-    'href="https://www.openstreetmap.org/directions?engine=fossgis_osrm_foot&route=' + origin[0] + '%2C' + origin[1] + '%3B' + a.lat + '%2C' + a.lon + '">Ver direcções</a>' +
+    'href="https://www.google.com/maps/dir/?api=1&origin=' + origin[0] + ',' + origin[1] + '&destination=' + a.lat + ',' + a.lon + '&travelmode=walking">Ver direcções</a>' +
     '<button class="link" id="home">Voltar ao início</button></div></div>';
   $("home").onclick = () => show("list");
   show("done");
 }
 
+// =================== ARRANQUE ===================
 async function start(){
   renderBal();
-  map = L.map("map",{zoomControl:false}).setView(CONFIG.fallback,15);
-  L.tileLayer(CONFIG.tiles,{maxZoom:19,attribution:"© OpenStreetMap"}).addTo(map);
-  layer = L.layerGroup().addTo(map);
-  map.on("movestart click", () => { $("sugg").style.display = "none"; });
+  const c = CONFIG.fallback; let note = "Dados dos ATMs: OpenStreetMap.";
+  if (CONFIG.googleKey){
+    try{ await google_.init($("map"),c,15,onMove); P = google_; note = "Mapa e ATMs: Google Maps."; }
+    catch(e){ console.warn("Google Maps não carregou:", e); $("map").innerHTML = ""; $("map").className = ""; $("map").removeAttribute("style"); }
+  }
+  if (!P){ P = osm; await P.init($("map"),c,15,onMove); }
+  $("srcnote").textContent = note;
   renderList();
   const p = await locate();
-  if (p) map.setView(p,16);
+  if (p) P.view(p,16);
   else { $("loc").textContent = "Luanda, AO (aproximado)"; say("Sem localização. Mova o mapa para a sua zona ou procure um local na caixa de cima.", 7000); }
   searchAtms();
 }
