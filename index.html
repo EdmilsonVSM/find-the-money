@@ -26,10 +26,10 @@ button{font-family:inherit;cursor:pointer}
 .hd h1{margin:2px 0 0;font-size:21px;font-weight:700}
 .bal{text-align:right;font-size:13px;font-weight:700}
 .bal span{display:block;font-size:10.5px;font-weight:400;opacity:.8}
-.mapbox{position:relative;height:170px;flex:none}
+.mapbox{position:relative;flex:1 1 56%;min-height:260px}
 #map,#map2{position:absolute;inset:0;z-index:1}
-.loc{position:absolute;left:14px;bottom:12px;z-index:500;background:#fff;border-radius:20px;padding:6px 12px;font-size:12px;font-weight:600;box-shadow:0 2px 8px rgba(0,0,0,.18)}
-.body{flex:1;overflow-y:auto;padding:14px 18px}
+.loc{position:absolute;left:12px;top:64px;z-index:500;background:#fff;border-radius:20px;padding:6px 12px;font-size:12px;font-weight:600;box-shadow:0 2px 8px rgba(0,0,0,.18)}
+.body{flex:0 1 44%;min-height:150px;overflow-y:auto;padding:14px 18px}
 .search{width:100%;border:1px solid var(--line);background:#fff;border-radius:14px;padding:13px 14px;font:inherit;font-size:14px;color:var(--ink)}
 .chips{display:flex;gap:6px;overflow-x:auto;margin:12px -2px 4px;padding:2px}
 .chip{flex:none;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:20px;padding:7px 13px;font-size:12.5px;font-weight:600}
@@ -46,10 +46,6 @@ button{font-family:inherit;cursor:pointer}
 .dd{font-size:12px;color:var(--muted)}
 .note{font-size:11.5px;color:var(--muted);line-height:1.5;margin:8px 0 14px}
 .empty{text-align:center;color:var(--muted);font-size:13.5px;line-height:1.5;padding:28px 10px}
-.nav{display:flex;background:#fff;border-top:1px solid var(--line);padding:8px 0 calc(env(safe-area-inset-bottom,0px) + 8px)}
-.nav button{flex:1;border:0;background:none;font-size:12px;font-weight:600;color:var(--muted);padding:6px}
-.nav button[aria-current=page]{color:var(--brand)}
-.phone[data-v=detail] .nav,.phone[data-v=done] .nav{display:none}
 .back{position:absolute;z-index:600;left:16px;top:calc(env(safe-area-inset-top,0px) + 16px);width:40px;height:40px;border-radius:50%;border:0;background:#fff;font-size:18px;box-shadow:0 2px 8px rgba(0,0,0,.2)}
 .hero{position:relative;height:240px;flex:none}
 .sheet{flex:1;overflow-y:auto;padding:16px 20px;background:#fff;margin-top:-14px;border-radius:20px 20px 0 0;position:relative;z-index:5}
@@ -74,9 +70,26 @@ button{font-family:inherit;cursor:pointer}
 .recibo div{display:flex;justify-content:space-between;padding:12px 0;border-bottom:1px solid rgba(255,255,255,.18);font-size:14px}
 .recibo div:last-child{border:0}.recibo span{opacity:.8}.recibo b{text-align:right}
 .done .acts{margin-top:auto;padding-top:20px}
-.btn:focus-visible,.chip:focus-visible,.card:focus-visible,.nav button:focus-visible,.back:focus-visible,.search:focus-visible,.link:focus-visible{outline:3px solid #f0a928;outline-offset:2px}
+.btn:focus-visible,.chip:focus-visible,.card:focus-visible,.back:focus-visible,.search:focus-visible,.link:focus-visible{outline:3px solid #f0a928;outline-offset:2px}
 .pin{width:24px;height:24px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);border:3px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.35)}
 .me{width:16px;height:16px;border-radius:50%;background:var(--brand);border:3px solid #fff;box-shadow:0 0 0 6px rgba(27,79,216,.25)}
+
+.mtop{position:absolute;z-index:500;left:10px;right:10px;top:10px;display:flex;gap:8px}
+.mtop .search{flex:1;height:46px;border:0;border-radius:23px;padding:0 16px;box-shadow:0 2px 10px rgba(14,31,69,.25)}
+.sbtn,.fab{flex:none;width:46px;height:46px;border:0;border-radius:50%;display:grid;place-items:center;box-shadow:0 2px 10px rgba(14,31,69,.25)}
+.sbtn{background:var(--brand);color:#fff}
+.fab{position:absolute;z-index:500;right:12px;bottom:14px;background:#fff;color:var(--brand)}
+.go{position:absolute;z-index:500;left:50%;transform:translateX(-50%);bottom:14px;height:46px;padding:0 20px;border:0;border-radius:23px;background:var(--brand);color:#fff;font-size:14.5px;font-weight:700;display:flex;align-items:center;gap:8px;white-space:nowrap;box-shadow:0 4px 14px rgba(18,58,168,.45)}
+.go:active{background:var(--brand-dark)}.go:disabled{opacity:.75}
+.spin{width:15px;height:15px;border:2px solid #ffffff80;border-top-color:#fff;border-radius:50%;animation:rot .7s linear infinite;display:none}
+.go.loading .spin{display:block}
+@keyframes rot{to{transform:rotate(360deg)}}
+.sugg{position:absolute;z-index:550;left:10px;right:10px;top:62px;background:#fff;border-radius:14px;box-shadow:0 4px 16px rgba(14,31,69,.3);overflow:hidden;display:none}
+.sugg button{display:block;width:100%;text-align:left;border:0;background:#fff;padding:12px 14px;font-size:13.5px;color:var(--ink);border-bottom:1px solid var(--line)}
+.sugg button:last-child{border:0}
+.toast{position:absolute;z-index:560;left:12px;right:12px;bottom:70px;background:#0e1f45;color:#fff;padding:11px 14px;border-radius:12px;font-size:12.5px;line-height:1.4;display:none}
+.go:focus-visible,.fab:focus-visible,.sbtn:focus-visible,.sugg button:focus-visible{outline:3px solid #f0a928;outline-offset:2px}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
@@ -85,11 +98,21 @@ button{font-family:inherit;cursor:pointer}
 
     <section class="view on" id="v-list">
       <div class="hd"><div><small>Find the Money</small><h1>Perto de si</h1></div><div class="bal"><span>Saldo de teste</span><span id="bal" style="opacity:1;font-size:13px;font-weight:700"></span></div></div>
-      <div class="mapbox"><div id="map" role="application" aria-label="Mapa de ATMs"></div><div class="loc" id="loc">A localizar…</div></div>
+      <div class="mapbox">
+        <div id="map" role="application" aria-label="Mapa de ATMs"></div>
+        <div class="mtop">
+          <input class="search" id="q" type="search" placeholder="Procurar local (ex.: Talatona, Kilamba)" aria-label="Procurar local" autocomplete="off">
+          <button class="sbtn" id="qgo" aria-label="Procurar local"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></button>
+        </div>
+        <div class="sugg" id="sugg"></div>
+        <div class="loc" id="loc">A localizar…</div>
+        <button class="fab" id="locate" aria-label="Usar a minha localização"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button>
+        <button class="go" id="go"><span class="spin"></span><span id="golbl">Pesquisar ATMs neste mapa</span></button>
+        <div class="toast" id="toast"></div>
+      </div>
       <div class="body">
-        <input class="search" id="q" type="search" placeholder="Localizar Multicaixa…" aria-label="Localizar ATM">
-        <div class="chips" id="chips" role="group" aria-label="Filtrar por banco"></div>
-        <div class="row"><b>Caixas disponíveis</b><span id="taxa"></span></div>
+        <div class="chips" id="chips" role="group" aria-label="Filtrar por banco" style="margin-top:0"></div>
+        <div class="row"><b id="count">Caixas disponíveis</b><span id="taxa"></span></div>
         <div id="cards"></div>
         <p class="note">Dados dos ATMs: OpenStreetMap. O estado com ou sem dinheiro é apenas uma simulação para a demonstração.</p>
       </div>
@@ -97,16 +120,7 @@ button{font-family:inherit;cursor:pointer}
 
     <section class="view" id="v-detail"></section>
     <section class="view" id="v-done"></section>
-
-    <section class="view" id="v-hist">
-      <div class="hd"><div><small>Find the Money</small><h1>Histórico</h1></div></div>
-      <div class="body" id="hist"></div>
-    </section>
   </div>
-  <nav class="nav" aria-label="Navegação">
-    <button id="n-list" aria-current="page">Mapa</button>
-    <button id="n-hist">Histórico</button>
-  </nav>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
@@ -114,10 +128,15 @@ button{font-family:inherit;cursor:pointer}
 // ---- Configuração: tudo o que muda fica aqui ----
 const CONFIG = {
   price: 12.3,                    // custo por consulta, em kz
-  radius: 3000,                   // raio da pesquisa, em metros
   startBalance: 5000,             // saldo de teste
   fallback: [-8.8383, 13.2344],   // Luanda, usado se a localização falhar
-  overpass: "https://overpass-api.de/api/interpreter"
+  minZoom: 14,                    // zoom mínimo para pesquisar ATMs
+  overpass: [                     // se um falhar, tenta o seguinte
+    "https://overpass-api.de/api/interpreter",
+    "https://overpass.kumi.systems/api/interpreter",
+    "https://overpass.private.coffee/api/interpreter"
+  ],
+  tiles: "https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png" // mapa limpo, quase sem outros locais
 };
 
 // Carteira de teste: imita a ligação que a SóMoney fará no módulo real
@@ -129,20 +148,16 @@ const wallet = {
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmt = n => n.toLocaleString("pt-PT",{maximumFractionDigits:2}) + " kz";
-const km = m => m < 1000 ? Math.round(m) + " m" : (m/1000).toFixed(1).replace(".",",") + " km";
-let all = [], bank = "Todos", text = "", origin = CONFIG.fallback, usedFallback = false, cur = null, map, map2, layer, history = [];
+const km = m => m < 1000 ? Math.round(m/10)*10 + " m" : (m/1000).toFixed(1).replace(".",",") + " km";
+let all = [], bank = "Todos", searched = false, busy = false, origin = CONFIG.fallback, me = null, meMarker = null, cur = null, map, map2, layer, refN = 0;
 
 function show(v){
   document.querySelectorAll(".view").forEach(e => e.classList.toggle("on", e.id === "v-" + v));
   $("phone").dataset.v = v;
-  $("n-list").setAttribute("aria-current", v === "list" ? "page" : "false");
-  $("n-hist").setAttribute("aria-current", v === "hist" ? "page" : "false");
   if (v === "list" && map) setTimeout(() => map.invalidateSize(), 50);
-  if (v === "hist") renderHist();
 }
-$("n-list").onclick = () => show("list");
-$("n-hist").onclick = () => show("hist");
 function renderBal(){ $("bal").textContent = fmt(wallet.balance); }
+function say(msg, ms){ const t = $("toast"); t.textContent = msg; t.style.display = "block"; clearTimeout(say.t); say.t = setTimeout(() => t.style.display = "none", ms || 6000); }
 
 function dist(a,b){
   const R=6371000, t=x=>x*Math.PI/180, dLa=t(b[0]-a[0]), dLo=t(b[1]-a[1]);
@@ -150,53 +165,101 @@ function dist(a,b){
   return 2*R*Math.asin(Math.sqrt(h));
 }
 // Estado SIMULADO. O estado real virá do código do recibo do ATM, numa fase posterior.
-function status(id){ const n = id % 10; return n < 5 ? ["Disponível","t-ok"] : n < 7 ? ["Poucas notas","t-low"] : ["Sem dinheiro","t-no"]; }
+function status(id){ const n = parseInt(String(id).replace(/\D/g,"").slice(-3),10) % 10; return n < 5 ? ["Disponível","t-ok"] : n < 7 ? ["Poucas notas","t-low"] : ["Sem dinheiro","t-no"]; }
 
 function toAtm(e){
-  const lat = e.lat ?? e.center.lat, lon = e.lon ?? e.center.lon, t = e.tags || {};
+  const lat = e.lat ?? e.center?.lat, lon = e.lon ?? e.center?.lon, t = e.tags || {};
+  if (lat == null) return null;
+  const id = e.type[0] + e.id;
   const h = t.opening_hours === "24/7" ? "24h" : (t.opening_hours || "Não indicado");
-  return {id:e.id, lat, lon, bank:t.operator || t.brand || t.name || "Banco não indicado",
-          place:t["addr:street"] || t["addr:full"] || "", hours:h, dist:dist(origin,[lat,lon]), st:status(e.id)};
+  return {id, lat, lon, bank:(t.operator || t.brand || t.name || "Banco não indicado").trim(),
+          place:t["addr:street"] || t["addr:full"] || "", hours:h, dist:dist(origin,[lat,lon]), st:status(id)};
 }
 
+// ---- Localização: o ponto azul aparece logo que o telemóvel dá a posição ----
+const meIcon = L.divIcon({className:"",html:'<div class="me"></div>',iconSize:[16,16],iconAnchor:[8,8]});
 function locate(){
   return new Promise(res => {
-    if (!navigator.geolocation){ usedFallback = true; return res(CONFIG.fallback); }
-    navigator.geolocation.getCurrentPosition(
-      p => { usedFallback = false; res([p.coords.latitude, p.coords.longitude]); },
-      () => { usedFallback = true; res(CONFIG.fallback); }, {timeout:8000, maximumAge:60000});
+    if (!navigator.geolocation) return res(null);
+    navigator.geolocation.getCurrentPosition(p => {
+      me = [p.coords.latitude, p.coords.longitude];
+      if (meMarker) meMarker.setLatLng(me); else meMarker = L.marker(me,{icon:meIcon,zIndexOffset:1000}).addTo(map);
+      $("loc").textContent = "Perto de ti";
+      res(me);
+    }, () => res(null), {enableHighAccuracy:true, timeout:12000, maximumAge:30000});
   });
 }
-async function fetchAtms([lat,lon]){
-  const a = "(around:" + CONFIG.radius + "," + lat + "," + lon + ")";
-  const q = '[out:json][timeout:20];(node["amenity"="atm"]' + a + ';nwr["atm"="yes"]' + a + ');out center;';
-  const r = await fetch(CONFIG.overpass,{method:"POST",body:"data=" + encodeURIComponent(q)});
-  if (!r.ok) throw new Error("overpass");
-  return (await r.json()).elements;
+$("locate").onclick = async () => {
+  const p = await locate();
+  if (p){ map.setView(p,16); setTimeout(searchAtms,400); }
+  else say("Não foi possível obter a localização. Permita-a nas definições do Chrome ou procure um local na caixa de cima. Se abriu o link dentro do WhatsApp, abra no Chrome.", 9000);
+};
+
+// ---- Procurar um local (ex.: Talatona) ----
+async function findPlace(){
+  const q = $("q").value.trim(); if (!q) return;
+  const box = $("sugg"); box.style.display = "block"; box.innerHTML = "<button>A procurar…</button>";
+  try{
+    const r = await fetch("https://nominatim.openstreetmap.org/search?format=json&limit=5&countrycodes=ao&accept-language=pt&q=" + encodeURIComponent(q));
+    const j = await r.json();
+    if (!j.length){ box.innerHTML = "<button>Nenhum local encontrado. Tente outro nome.</button>"; return; }
+    box.innerHTML = "";
+    j.forEach(x => { const b = document.createElement("button"); b.textContent = x.display_name.split(",").slice(0,3).join(", ");
+      b.onclick = () => { box.style.display = "none"; map.setView([+x.lat,+x.lon],16); setTimeout(searchAtms,500); }; box.appendChild(b); });
+  }catch(e){ box.innerHTML = "<button>Sem ligação à pesquisa de locais. Mova o mapa e toque em “Pesquisar ATMs neste mapa”.</button>"; }
 }
+$("qgo").onclick = findPlace;
+$("q").addEventListener("keydown", e => { if (e.key === "Enter") findPlace(); });
+
+// ---- Pesquisar ATMs na zona que está no mapa ----
+async function overpass(q){
+  for (const u of CONFIG.overpass){
+    try{
+      const c = new AbortController(), t = setTimeout(() => c.abort(), 14000);
+      const r = await fetch(u,{method:"POST",body:"data=" + encodeURIComponent(q),signal:c.signal,headers:{"Content-Type":"application/x-www-form-urlencoded"}});
+      clearTimeout(t); if (!r.ok) throw 0; return (await r.json()).elements;
+    }catch(e){}
+  }
+  throw new Error("overpass");
+}
+async function searchAtms(){
+  if (busy) return; busy = true;
+  const b = $("go"); b.disabled = true; b.classList.add("loading"); $("golbl").textContent = "A procurar…";
+  try{
+    if (map.getZoom() < CONFIG.minZoom){ map.setZoom(CONFIG.minZoom); await new Promise(r => setTimeout(r,400)); }
+    const bd = map.getBounds(), bb = [bd.getSouth(),bd.getWest(),bd.getNorth(),bd.getEast()].map(x => x.toFixed(5)).join(",");
+    const q = '[out:json][timeout:20];(node["amenity"="atm"](' + bb + ');nwr["atm"="yes"](' + bb + '););out center tags 200;';
+    const els = await overpass(q);
+    const c = map.getCenter(); origin = me || [c.lat, c.lng];
+    const seen = {};
+    all = els.map(toAtm).filter(Boolean).filter(a => { const k = a.bank + a.lat.toFixed(4) + a.lon.toFixed(4); if (seen[k]) return false; seen[k] = 1; return true; }).sort((a,b) => a.dist - b.dist);
+    searched = true; bank = "Todos"; renderList();
+    if (!all.length) say("Nenhum ATM registado nesta zona do mapa. Mova o mapa ou afaste um pouco o zoom.");
+  }catch(e){
+    say("Não foi possível carregar os ATMs agora (serviço lento ou sem internet). Toque outra vez em “Pesquisar ATMs neste mapa”.", 8000);
+  }finally{ busy = false; b.disabled = false; b.classList.remove("loading"); $("golbl").textContent = "Pesquisar ATMs neste mapa"; }
+}
+$("go").onclick = searchAtms;
 
 function pin(c){ return L.divIcon({className:"",html:'<div class="pin" style="background:' + c + '"></div>',iconSize:[24,24],iconAnchor:[12,24]}); }
 const colors = {"t-ok":"#14805e","t-low":"#d99a10","t-no":"#b3392f"};
 
 function renderList(){
   const banks = ["Todos", ...new Set(all.map(a => a.bank))];
-  $("chips").innerHTML = banks.map(b => '<button class="chip" aria-pressed="' + (b === bank) + '" data-b="' + esc(b) + '">' + esc(b) + '</button>').join("");
+  $("chips").innerHTML = all.length > 1 ? banks.map(b => '<button class="chip" aria-pressed="' + (b === bank) + '" data-b="' + esc(b) + '">' + esc(b) + '</button>').join("") : "";
   $("chips").querySelectorAll(".chip").forEach(c => c.onclick = () => { bank = c.dataset.b; renderList(); });
-  const list = all.filter(a => (bank === "Todos" || a.bank === bank) && (a.bank + " " + a.place).toLowerCase().includes(text.toLowerCase()));
+  const list = all.filter(a => bank === "Todos" || a.bank === bank);
   $("taxa").textContent = "Taxa: " + fmt(CONFIG.price);
-  $("cards").innerHTML = list.length ? list.slice(0,30).map(a =>
+  $("count").textContent = searched ? list.length + " ATMs encontrados" : "Caixas disponíveis";
+  $("cards").innerHTML = list.length ? list.slice(0,40).map(a =>
     '<button class="card" data-id="' + a.id + '"><span><b>' + esc(a.bank) + '</b><span class="pl">' + esc(a.place || "Morada não indicada") + '</span>' +
     '<span class="tag ' + a.st[1] + '">' + a.st[0] + '</span><span class="dd">' + km(a.dist) + '</span></span>' +
     '<span class="px">' + fmt(CONFIG.price) + '<small>custo de débito</small></span></button>').join("")
-    : '<div class="empty">Nenhum ATM encontrado nesta zona. O OpenStreetMap pode não ter todos os ATMs registados aqui.</div>';
-  $("cards").querySelectorAll(".card").forEach(c => c.onclick = () => openDetail(all.find(a => String(a.id) === c.dataset.id)));
+    : '<div class="empty">' + (searched ? "Nenhum ATM encontrado nesta zona. O OpenStreetMap pode não ter todos os ATMs registados aqui." : "Mova o mapa até à sua zona e toque em “Pesquisar ATMs neste mapa”.") + '</div>';
+  $("cards").querySelectorAll(".card").forEach(c => c.onclick = () => openDetail(all.find(a => a.id === c.dataset.id)));
   layer.clearLayers();
-  L.marker(origin,{icon:L.divIcon({className:"",html:'<div class="me"></div>',iconSize:[16,16],iconAnchor:[8,8]})}).addTo(layer);
-  const pts = [origin];
-  list.forEach(a => { L.marker([a.lat,a.lon],{icon:pin(colors[a.st[1]])}).addTo(layer).on("click", () => openDetail(a)); pts.push([a.lat,a.lon]); });
-  if (pts.length > 1) map.fitBounds(pts,{padding:[30,30],maxZoom:16}); else map.setView(origin,15);
+  list.forEach(a => L.marker([a.lat,a.lon],{icon:pin(colors[a.st[1]])}).addTo(layer).on("click", () => openDetail(a)));
 }
-$("q").oninput = e => { text = e.target.value; renderList(); };
 
 function openDetail(a){
   cur = a; show("detail");
@@ -212,7 +275,7 @@ function openDetail(a){
   $("conf").onclick = confirmar;
   if (map2) map2.remove();
   map2 = L.map("map2",{zoomControl:false,attributionControl:false}).setView([a.lat,a.lon],16);
-  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19}).addTo(map2);
+  L.tileLayer(CONFIG.tiles,{subdomains:"abcd",maxZoom:19}).addTo(map2);
   L.marker([a.lat,a.lon],{icon:pin(colors[a.st[1]])}).addTo(map2);
   setTimeout(() => map2.invalidateSize(), 80);
 }
@@ -221,8 +284,7 @@ function confirmar(){
   const r = wallet.debit(CONFIG.price);
   if (!r.ok){ const e = $("err"); e.hidden = false; e.textContent = "Saldo insuficiente. Precisas de " + fmt(CONFIG.price) + "."; return; }
   renderBal();
-  const ref = "FM-2026-" + String(history.length + 1).padStart(4,"0");
-  history.unshift({ref, bank:cur.bank, place:cur.place, when:new Date()});
+  const ref = "FM-2026-" + String(++refN).padStart(4,"0");
   const a = cur;
   $("v-done").innerHTML =
     '<div class="done" style="flex:1;display:flex;flex-direction:column"><div class="ok"><i>✓</i></div><h2>Pesquisa<br>confirmada</h2>' +
@@ -236,28 +298,17 @@ function confirmar(){
   show("done");
 }
 
-function renderHist(){
-  $("hist").innerHTML = history.length ? history.map(h =>
-    '<div class="card" style="cursor:default"><span><b>' + esc(h.bank) + '</b><span class="pl" style="margin-bottom:0">' + h.ref + ' · ' +
-    h.when.toLocaleTimeString("pt-PT",{hour:"2-digit",minute:"2-digit"}) + '</span></span><span class="px">−' + fmt(CONFIG.price) + '</span></div>').join("")
-    : '<div class="empty">Ainda não fizeste nenhuma pesquisa. Os débitos aparecem aqui.</div>';
-}
-
 async function start(){
   renderBal();
-  map = L.map("map",{zoomControl:false}).setView(CONFIG.fallback,12);
-  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"}).addTo(map);
+  map = L.map("map",{zoomControl:false}).setView(CONFIG.fallback,15);
+  L.tileLayer(CONFIG.tiles,{subdomains:"abcd",maxZoom:19,attribution:"© OpenStreetMap © CARTO"}).addTo(map);
   layer = L.layerGroup().addTo(map);
-  origin = await locate();
-  $("loc").textContent = usedFallback ? "Luanda, AO (aproximado)" : "Perto de ti";
-  map.setView(origin,14);
-  $("cards").innerHTML = '<div class="empty">A procurar ATMs perto de ti…</div>';
-  try{
-    all = (await fetchAtms(origin)).map(toAtm).sort((a,b) => a.dist - b.dist);
-    renderList();
-  }catch(e){
-    $("cards").innerHTML = '<div class="empty">Não foi possível carregar os ATMs. Verifica a internet e abre a página outra vez.</div>';
-  }
+  map.on("movestart click", () => { $("sugg").style.display = "none"; });
+  renderList();
+  const p = await locate();
+  if (p) map.setView(p,16);
+  else { $("loc").textContent = "Luanda, AO (aproximado)"; say("Sem localização. Mova o mapa para a sua zona ou procure um local na caixa de cima.", 7000); }
+  searchAtms();
 }
 start();
 </script>
