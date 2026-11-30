@@ -137,7 +137,7 @@ const CONFIG = {
     "https://overpass.kumi.systems/api/interpreter",
     "https://overpass.private.coffee/api/interpreter"
   ],
-  tiles: "https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+  tiles: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}" // Esri, sem chave. Crédito obrigatório (já no mapa)
 };
 
 // Carteira de teste: imita a ligação que a SóMoney fará no módulo real
@@ -180,7 +180,7 @@ const osm = {
   name:"osm",
   async init(el,c,z,onMove){
     this.map = L.map(el,{zoomControl:false}).setView(c,z);
-    L.tileLayer(CONFIG.tiles,{maxZoom:19,attribution:"© OpenStreetMap"}).addTo(this.map);
+    L.tileLayer(CONFIG.tiles,{maxZoom:19,attribution:"Tiles © Esri"}).addTo(this.map);
     this.layer = L.layerGroup().addTo(this.map); this.m = null;
     this.map.on("movestart click", onMove);
   },
