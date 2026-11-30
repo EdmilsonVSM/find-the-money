@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="pt-AO">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Find the Money – demonstração</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+/* Cores da marca: mudar aqui para o azul exato da SóMoney */
+:root{--brand:#1b4fd8;--brand-dark:#123aa8;--brand-soft:#e8eefc;--bg:#f6f8fc;--card:#fff;--ink:#0e1f45;--muted:#64708a;--line:#e1e7f2;
+--ok:#14805e;--ok-bg:#dcf5ea;--low:#8a5a00;--low-bg:#fdf0cc;--no:#b3392f;--no-bg:#fde3df}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{font-family:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:#cfd8e8;display:flex;align-items:center;justify-content:center}
+button{font-family:inherit;cursor:pointer}
+.phone{position:relative;width:390px;height:810px;max-height:96vh;background:var(--bg);border-radius:38px;overflow:hidden;box-shadow:0 0 0 10px #1a2440,0 24px 60px rgba(10,20,50,.35);display:flex;flex-direction:column}
+@media (max-width:480px){body{display:block}.phone{width:100%;height:100dvh;max-height:none;border-radius:0;box-shadow:none}}
+.views{flex:1;position:relative;min-height:0}
+.view{position:absolute;inset:0;display:none;flex-direction:column;background:var(--bg)}
+.view.on{display:flex}
+.hd{background:var(--brand);color:#fff;padding:calc(env(safe-area-inset-top,0px) + 18px) 20px 16px;display:flex;align-items:center;justify-content:space-between}
+.hd small{display:block;font-size:12px;opacity:.8}
+.hd h1{margin:2px 0 0;font-size:21px;font-weight:700}
+.bal{text-align:right;font-size:13px;font-weight:700}
+.bal span{display:block;font-size:10.5px;font-weight:400;opacity:.8}
+.mapbox{position:relative;height:170px;flex:none}
+#map,#map2{position:absolute;inset:0;z-index:1}
+.loc{position:absolute;left:14px;bottom:12px;z-index:500;background:#fff;border-radius:20px;padding:6px 12px;font-size:12px;font-weight:600;box-shadow:0 2px 8px rgba(0,0,0,.18)}
+.body{flex:1;overflow-y:auto;padding:14px 18px}
+.search{width:100%;border:1px solid var(--line);background:#fff;border-radius:14px;padding:13px 14px;font:inherit;font-size:14px;color:var(--ink)}
+.chips{display:flex;gap:6px;overflow-x:auto;margin:12px -2px 4px;padding:2px}
+.chip{flex:none;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:20px;padding:7px 13px;font-size:12.5px;font-weight:600}
+.chip[aria-pressed=true]{background:var(--brand);border-color:var(--brand);color:#fff}
+.row{display:flex;justify-content:space-between;align-items:baseline;margin:14px 0 8px;font-size:12px;color:var(--muted)}
+.row b{color:var(--ink);font-size:13px}
+.card{display:flex;justify-content:space-between;gap:10px;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:10px;color:var(--ink)}
+.card b{font-size:15px}
+.card .pl{display:block;font-size:12.5px;color:var(--muted);margin:3px 0 9px}
+.card .px{text-align:right;font-weight:800;font-size:14px;white-space:nowrap;color:var(--brand)}
+.card .px small{display:block;font-weight:400;font-size:10.5px;color:var(--muted)}
+.tag{display:inline-block;border-radius:8px;padding:4px 9px;font-size:11.5px;font-weight:600;margin-right:8px}
+.t-ok{background:var(--ok-bg);color:var(--ok)}.t-low{background:var(--low-bg);color:var(--low)}.t-no{background:var(--no-bg);color:var(--no)}
+.dd{font-size:12px;color:var(--muted)}
+.note{font-size:11.5px;color:var(--muted);line-height:1.5;margin:8px 0 14px}
+.empty{text-align:center;color:var(--muted);font-size:13.5px;line-height:1.5;padding:28px 10px}
+.nav{display:flex;background:#fff;border-top:1px solid var(--line);padding:8px 0 calc(env(safe-area-inset-bottom,0px) + 8px)}
+.nav button{flex:1;border:0;background:none;font-size:12px;font-weight:600;color:var(--muted);padding:6px}
+.nav button[aria-current=page]{color:var(--brand)}
+.phone[data-v=detail] .nav,.phone[data-v=done] .nav{display:none}
+.back{position:absolute;z-index:600;left:16px;top:calc(env(safe-area-inset-top,0px) + 16px);width:40px;height:40px;border-radius:50%;border:0;background:#fff;font-size:18px;box-shadow:0 2px 8px rgba(0,0,0,.2)}
+.hero{position:relative;height:240px;flex:none}
+.sheet{flex:1;overflow-y:auto;padding:16px 20px;background:#fff;margin-top:-14px;border-radius:20px 20px 0 0;position:relative;z-index:5}
+.sheet h2{margin:10px 0 2px;font-size:24px;font-weight:800;color:var(--brand-dark)}
+.sheet .pl{color:var(--muted);font-size:14px;margin-bottom:16px}
+.facts{display:flex;border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:14px 0;margin-bottom:16px}
+.facts div{flex:1;font-size:15px;font-weight:700}
+.facts small{display:block;font-weight:400;font-size:11.5px;color:var(--muted);margin-bottom:3px}
+.cost{background:var(--brand-soft);border-radius:14px;padding:14px 16px;margin:6px 0 16px;display:flex;justify-content:space-between;align-items:center}
+.cost b{font-size:24px;font-weight:800;color:var(--brand-dark)}
+.cost small{font-size:12px;color:var(--muted)}
+.btn{width:100%;border:0;border-radius:14px;padding:16px;background:var(--brand);color:#fff;font-size:15px;font-weight:700}
+.btn.light{background:#fff;color:var(--brand)}
+.link{display:block;text-align:center;margin-top:14px;font-size:13px;color:inherit;opacity:.85;background:none;border:0;width:100%;text-decoration:underline}
+.err{color:var(--no);font-weight:600;font-size:13px;margin:0 0 10px}
+.done{background:var(--brand);color:#fff;padding:calc(env(safe-area-inset-top,0px) + 56px) 24px 24px;text-align:center}
+.ok{width:92px;height:92px;border-radius:50%;background:rgba(255,255,255,.18);display:flex;align-items:center;justify-content:center;margin:0 auto 22px}
+.ok i{width:58px;height:58px;border-radius:50%;background:#fff;color:var(--brand);font-style:normal;font-size:30px;font-weight:800;display:flex;align-items:center;justify-content:center}
+.done h2{font-size:30px;margin:0 0 10px;font-weight:800;line-height:1.1}
+.done p{margin:0 auto 24px;opacity:.85;font-size:14.5px;line-height:1.5;max-width:300px}
+.recibo{background:rgba(255,255,255,.14);border-radius:16px;padding:6px 18px;text-align:left;margin-bottom:auto}
+.recibo div{display:flex;justify-content:space-between;padding:12px 0;border-bottom:1px solid rgba(255,255,255,.18);font-size:14px}
+.recibo div:last-child{border:0}.recibo span{opacity:.8}.recibo b{text-align:right}
+.done .acts{margin-top:auto;padding-top:20px}
+.btn:focus-visible,.chip:focus-visible,.card:focus-visible,.nav button:focus-visible,.back:focus-visible,.search:focus-visible,.link:focus-visible{outline:3px solid #f0a928;outline-offset:2px}
+.pin{width:24px;height:24px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);border:3px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.35)}
+.me{width:16px;height:16px;border-radius:50%;background:var(--brand);border:3px solid #fff;box-shadow:0 0 0 6px rgba(27,79,216,.25)}
+</style>
+</head>
+<body>
+<div class="phone" id="phone" data-v="list">
+  <div class="views">
+
+    <section class="view on" id="v-list">
+      <div class="hd"><div><small>Find the Money</small><h1>Perto de si</h1></div><div class="bal"><span>Saldo de teste</span><span id="bal" style="opacity:1;font-size:13px;font-weight:700"></span></div></div>
+      <div class="mapbox"><div id="map" role="application" aria-label="Mapa de ATMs"></div><div class="loc" id="loc">A localizar…</div></div>
+      <div class="body">
+        <input class="search" id="q" type="search" placeholder="Localizar Multicaixa…" aria-label="Localizar ATM">
+        <div class="chips" id="chips" role="group" aria-label="Filtrar por banco"></div>
+        <div class="row"><b>Caixas disponíveis</b><span id="taxa"></span></div>
+        <div id="cards"></div>
+        <p class="note">Dados dos ATMs: OpenStreetMap. O estado com ou sem dinheiro é apenas uma simulação para a demonstração.</p>
+      </div>
+    </section>
+
+    <section class="view" id="v-detail"></section>
+    <section class="view" id="v-done"></section>
+
+    <section class="view" id="v-hist">
+      <div class="hd"><div><small>Find the Money</small><h1>Histórico</h1></div></div>
+      <div class="body" id="hist"></div>
+    </section>
+  </div>
+  <nav class="nav" aria-label="Navegação">
+    <button id="n-list" aria-current="page">Mapa</button>
+    <button id="n-hist">Histórico</button>
+  </nav>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+// ---- Configuração: tudo o que muda fica aqui ----
+const CONFIG = {
+  price: 12.3,                    // custo por consulta, em kz
+  radius: 3000,                   // raio da pesquisa, em metros
+  startBalance: 5000,             // saldo de teste
+  fallback: [-8.8383, 13.2344],   // Luanda, usado se a localização falhar
+  overpass: "https://overpass-api.de/api/interpreter"
+};
+
+// Carteira de teste: imita a ligação que a SóMoney fará no módulo real
+const wallet = {
+  balance: CONFIG.startBalance,
+  debit(a){ if (this.balance < a) return {ok:false}; this.balance -= a; return {ok:true}; }
+};
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmt = n => n.toLocaleString("pt-PT",{maximumFractionDigits:2}) + " kz";
+const km = m => m < 1000 ? Math.round(m) + " m" : (m/1000).toFixed(1).replace(".",",") + " km";
+let all = [], bank = "Todos", text = "", origin = CONFIG.fallback, usedFallback = false, cur = null, map, map2, layer, history = [];
+
+function show(v){
+  document.querySelectorAll(".view").forEach(e => e.classList.toggle("on", e.id === "v-" + v));
+  $("phone").dataset.v = v;
+  $("n-list").setAttribute("aria-current", v === "list" ? "page" : "false");
+  $("n-hist").setAttribute("aria-current", v === "hist" ? "page" : "false");
+  if (v === "list" && map) setTimeout(() => map.invalidateSize(), 50);
+  if (v === "hist") renderHist();
+}
+$("n-list").onclick = () => show("list");
+$("n-hist").onclick = () => show("hist");
+function renderBal(){ $("bal").textContent = fmt(wallet.balance); }
+
+function dist(a,b){
+  const R=6371000, t=x=>x*Math.PI/180, dLa=t(b[0]-a[0]), dLo=t(b[1]-a[1]);
+  const h=Math.sin(dLa/2)**2+Math.cos(t(a[0]))*Math.cos(t(b[0]))*Math.sin(dLo/2)**2;
+  return 2*R*Math.asin(Math.sqrt(h));
+}
+// Estado SIMULADO. O estado real virá do código do recibo do ATM, numa fase posterior.
+function status(id){ const n = id % 10; return n < 5 ? ["Disponível","t-ok"] : n < 7 ? ["Poucas notas","t-low"] : ["Sem dinheiro","t-no"]; }
+
+function toAtm(e){
+  const lat = e.lat ?? e.center.lat, lon = e.lon ?? e.center.lon, t = e.tags || {};
+  const h = t.opening_hours === "24/7" ? "24h" : (t.opening_hours || "Não indicado");
+  return {id:e.id, lat, lon, bank:t.operator || t.brand || t.name || "Banco não indicado",
+          place:t["addr:street"] || t["addr:full"] || "", hours:h, dist:dist(origin,[lat,lon]), st:status(e.id)};
+}
+
+function locate(){
+  return new Promise(res => {
+    if (!navigator.geolocation){ usedFallback = true; return res(CONFIG.fallback); }
+    navigator.geolocation.getCurrentPosition(
+      p => { usedFallback = false; res([p.coords.latitude, p.coords.longitude]); },
+      () => { usedFallback = true; res(CONFIG.fallback); }, {timeout:8000, maximumAge:60000});
+  });
+}
+async function fetchAtms([lat,lon]){
+  const a = "(around:" + CONFIG.radius + "," + lat + "," + lon + ")";
+  const q = '[out:json][timeout:20];(node["amenity"="atm"]' + a + ';nwr["atm"="yes"]' + a + ');out center;';
+  const r = await fetch(CONFIG.overpass,{method:"POST",body:"data=" + encodeURIComponent(q)});
+  if (!r.ok) throw new Error("overpass");
+  return (await r.json()).elements;
+}
+
+function pin(c){ return L.divIcon({className:"",html:'<div class="pin" style="background:' + c + '"></div>',iconSize:[24,24],iconAnchor:[12,24]}); }
+const colors = {"t-ok":"#14805e","t-low":"#d99a10","t-no":"#b3392f"};
+
+function renderList(){
+  const banks = ["Todos", ...new Set(all.map(a => a.bank))];
+  $("chips").innerHTML = banks.map(b => '<button class="chip" aria-pressed="' + (b === bank) + '" data-b="' + esc(b) + '">' + esc(b) + '</button>').join("");
+  $("chips").querySelectorAll(".chip").forEach(c => c.onclick = () => { bank = c.dataset.b; renderList(); });
+  const list = all.filter(a => (bank === "Todos" || a.bank === bank) && (a.bank + " " + a.place).toLowerCase().includes(text.toLowerCase()));
+  $("taxa").textContent = "Taxa: " + fmt(CONFIG.price);
+  $("cards").innerHTML = list.length ? list.slice(0,30).map(a =>
+    '<button class="card" data-id="' + a.id + '"><span><b>' + esc(a.bank) + '</b><span class="pl">' + esc(a.place || "Morada não indicada") + '</span>' +
+    '<span class="tag ' + a.st[1] + '">' + a.st[0] + '</span><span class="dd">' + km(a.dist) + '</span></span>' +
+    '<span class="px">' + fmt(CONFIG.price) + '<small>custo de débito</small></span></button>').join("")
+    : '<div class="empty">Nenhum ATM encontrado nesta zona. O OpenStreetMap pode não ter todos os ATMs registados aqui.</div>';
+  $("cards").querySelectorAll(".card").forEach(c => c.onclick = () => openDetail(all.find(a => String(a.id) === c.dataset.id)));
+  layer.clearLayers();
+  L.marker(origin,{icon:L.divIcon({className:"",html:'<div class="me"></div>',iconSize:[16,16],iconAnchor:[8,8]})}).addTo(layer);
+  const pts = [origin];
+  list.forEach(a => { L.marker([a.lat,a.lon],{icon:pin(colors[a.st[1]])}).addTo(layer).on("click", () => openDetail(a)); pts.push([a.lat,a.lon]); });
+  if (pts.length > 1) map.fitBounds(pts,{padding:[30,30],maxZoom:16}); else map.setView(origin,15);
+}
+$("q").oninput = e => { text = e.target.value; renderList(); };
+
+function openDetail(a){
+  cur = a; show("detail");
+  $("v-detail").innerHTML =
+    '<div class="hero"><button class="back" id="back" aria-label="Voltar">←</button><div id="map2"></div></div>' +
+    '<div class="sheet"><span class="tag ' + a.st[1] + '">' + a.st[0] + ' · simulado</span>' +
+    '<h2>' + esc(a.bank) + '</h2><div class="pl">' + esc(a.place || "Morada não indicada") + '</div>' +
+    '<div class="facts"><div><small>Distância</small>' + km(a.dist) + '</div><div><small>Horário</small>' + esc(a.hours) + '</div><div><small>Moeda</small>AOA</div></div>' +
+    '<small style="color:var(--muted);font-size:12px">Custo desta pesquisa</small>' +
+    '<div class="cost"><b>' + fmt(CONFIG.price) + '</b><small>Débito directo</small></div>' +
+    '<p class="err" id="err" hidden></p><button class="btn" id="conf">Confirmar pesquisa</button></div>';
+  $("back").onclick = () => show("list");
+  $("conf").onclick = confirmar;
+  if (map2) map2.remove();
+  map2 = L.map("map2",{zoomControl:false,attributionControl:false}).setView([a.lat,a.lon],16);
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19}).addTo(map2);
+  L.marker([a.lat,a.lon],{icon:pin(colors[a.st[1]])}).addTo(map2);
+  setTimeout(() => map2.invalidateSize(), 80);
+}
+
+function confirmar(){
+  const r = wallet.debit(CONFIG.price);
+  if (!r.ok){ const e = $("err"); e.hidden = false; e.textContent = "Saldo insuficiente. Precisas de " + fmt(CONFIG.price) + "."; return; }
+  renderBal();
+  const ref = "FM-2026-" + String(history.length + 1).padStart(4,"0");
+  history.unshift({ref, bank:cur.bank, place:cur.place, when:new Date()});
+  const a = cur;
+  $("v-done").innerHTML =
+    '<div class="done" style="flex:1;display:flex;flex-direction:column"><div class="ok"><i>✓</i></div><h2>Pesquisa<br>confirmada</h2>' +
+    '<p>Débito de ' + fmt(CONFIG.price) + ' processado com sucesso na tua carteira.</p>' +
+    '<div class="recibo"><div><span>ATM</span><b>' + esc(a.bank) + '</b></div><div><span>Distância</span><b>' + km(a.dist) + '</b></div>' +
+    '<div><span>Taxa</span><b>' + fmt(CONFIG.price) + '</b></div><div><span>Referência</span><b>' + ref + '</b></div></div>' +
+    '<div class="acts"><a class="btn light" style="display:block;text-align:center;text-decoration:none" target="_blank" rel="noopener" ' +
+    'href="https://www.openstreetmap.org/directions?engine=fossgis_osrm_foot&route=' + origin[0] + '%2C' + origin[1] + '%3B' + a.lat + '%2C' + a.lon + '">Ver direcções</a>' +
+    '<button class="link" id="home">Voltar ao início</button></div></div>';
+  $("home").onclick = () => show("list");
+  show("done");
+}
+
+function renderHist(){
+  $("hist").innerHTML = history.length ? history.map(h =>
+    '<div class="card" style="cursor:default"><span><b>' + esc(h.bank) + '</b><span class="pl" style="margin-bottom:0">' + h.ref + ' · ' +
+    h.when.toLocaleTimeString("pt-PT",{hour:"2-digit",minute:"2-digit"}) + '</span></span><span class="px">−' + fmt(CONFIG.price) + '</span></div>').join("")
+    : '<div class="empty">Ainda não fizeste nenhuma pesquisa. Os débitos aparecem aqui.</div>';
+}
+
+async function start(){
+  renderBal();
+  map = L.map("map",{zoomControl:false}).setView(CONFIG.fallback,12);
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"}).addTo(map);
+  layer = L.layerGroup().addTo(map);
+  origin = await locate();
+  $("loc").textContent = usedFallback ? "Luanda, AO (aproximado)" : "Perto de ti";
+  map.setView(origin,14);
+  $("cards").innerHTML = '<div class="empty">A procurar ATMs perto de ti…</div>';
+  try{
+    all = (await fetchAtms(origin)).map(toAtm).sort((a,b) => a.dist - b.dist);
+    renderList();
+  }catch(e){
+    $("cards").innerHTML = '<div class="empty">Não foi possível carregar os ATMs. Verifica a internet e abre a página outra vez.</div>';
+  }
+}
+start();
+</script>
+</body>
+</html>
