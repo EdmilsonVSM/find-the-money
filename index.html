@@ -136,7 +136,7 @@ const CONFIG = {
     "https://overpass.kumi.systems/api/interpreter",
     "https://overpass.private.coffee/api/interpreter"
   ],
-  tiles: "https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png" // mapa limpo, quase sem outros locais
+  tiles: "https://tile.openstreetmap.org/{z}/{x}/{y}.png" // OpenStreetMap, sem chave
 };
 
 // Carteira de teste: imita a ligação que a SóMoney fará no módulo real
@@ -213,14 +213,20 @@ $("q").addEventListener("keydown", e => { if (e.key === "Enter") findPlace(); })
 
 // ---- Pesquisar ATMs na zona que está no mapa ----
 async function overpass(q){
-  for (const u of CONFIG.overpass){
+  const ctls = [];
+  const tries = CONFIG.overpass.map(async u => {
+    const c = new AbortController(); ctls.push(c);
+    const t = setTimeout(() => c.abort(), 12000);
     try{
-      const c = new AbortController(), t = setTimeout(() => c.abort(), 14000);
       const r = await fetch(u,{method:"POST",body:"data=" + encodeURIComponent(q),signal:c.signal,headers:{"Content-Type":"application/x-www-form-urlencoded"}});
-      clearTimeout(t); if (!r.ok) throw 0; return (await r.json()).elements;
-    }catch(e){}
-  }
-  throw new Error("overpass");
+      if (!r.ok) throw new Error("http");
+      const j = await r.json();
+      if (!j.elements) throw new Error("vazio");
+      return j.elements;
+    } finally { clearTimeout(t); }
+  });
+  try{ const els = await Promise.any(tries); ctls.forEach(c => c.abort()); return els; }
+  catch(e){ throw new Error("overpass"); }
 }
 async function searchAtms(){
   if (busy) return; busy = true;
@@ -228,7 +234,7 @@ async function searchAtms(){
   try{
     if (map.getZoom() < CONFIG.minZoom){ map.setZoom(CONFIG.minZoom); await new Promise(r => setTimeout(r,400)); }
     const bd = map.getBounds(), bb = [bd.getSouth(),bd.getWest(),bd.getNorth(),bd.getEast()].map(x => x.toFixed(5)).join(",");
-    const q = '[out:json][timeout:20];(node["amenity"="atm"](' + bb + ');nwr["atm"="yes"](' + bb + '););out center tags 200;';
+    const q = '[out:json][timeout:10];(node["amenity"="atm"](' + bb + ');nwr["atm"="yes"](' + bb + '););out center tags 120;';
     const els = await overpass(q);
     const c = map.getCenter(); origin = me || [c.lat, c.lng];
     const seen = {};
@@ -275,7 +281,7 @@ function openDetail(a){
   $("conf").onclick = confirmar;
   if (map2) map2.remove();
   map2 = L.map("map2",{zoomControl:false,attributionControl:false}).setView([a.lat,a.lon],16);
-  L.tileLayer(CONFIG.tiles,{subdomains:"abcd",maxZoom:19}).addTo(map2);
+  L.tileLayer(CONFIG.tiles,{maxZoom:19}).addTo(map2);
   L.marker([a.lat,a.lon],{icon:pin(colors[a.st[1]])}).addTo(map2);
   setTimeout(() => map2.invalidateSize(), 80);
 }
@@ -301,7 +307,7 @@ function confirmar(){
 async function start(){
   renderBal();
   map = L.map("map",{zoomControl:false}).setView(CONFIG.fallback,15);
-  L.tileLayer(CONFIG.tiles,{subdomains:"abcd",maxZoom:19,attribution:"© OpenStreetMap © CARTO"}).addTo(map);
+  L.tileLayer(CONFIG.tiles,{maxZoom:19,attribution:"© OpenStreetMap"}).addTo(map);
   layer = L.layerGroup().addTo(map);
   map.on("movestart click", () => { $("sugg").style.display = "none"; });
   renderList();
