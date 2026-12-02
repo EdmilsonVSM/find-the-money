@@ -181,7 +181,7 @@ h1,h2,h3,p,b,small,.pl,.toast,.perk,.navtop,.navbot,.ask,.stat{text-wrap:balance
         <div class="perk" id="perk" style="display:none"></div>
         <div class="row"><b id="count">Caixas Disponíveis</b><span id="taxa"></span></div>
         <div id="cards"></div>
-        <div class="legend" aria-label="Legenda das cores"><span><i style="background:#14805e"></i>Com Dinheiro</span><span><i style="background:#d99a10"></i>Pouco Provável</span><span><i style="background:#b3392f"></i>Sem Dinheiro</span><span><i style="background:#6b7a99"></i>Sem Informação</span><span><i style="background:#6a3fc8"></i>Agência</span></div><p class="credit" id="srcnote"></p><button class="demo" id="demoAsk">Testar a Pergunta “Teve Dinheiro?” (Demo)</button>
+        <div class="legend" aria-label="Legenda das cores"><span><i style="background:#14805e"></i>Com Dinheiro</span><span><i style="background:#d99a10"></i>Pouco Provável</span><span><i style="background:#b3392f"></i>Sem Dinheiro</span><span><i style="background:#6b7a99"></i>Sem Informação</span><span><i style="background:#6a3fc8"></i>Agência</span></div><p class="credit" id="srcnote"></p>
       </div>
     </section>
 
@@ -751,7 +751,7 @@ async function start(){
     $("stl").onclick = () => { const k = styleNow() === "sat" ? "map" : "sat"; try{ localStorage.setItem("fm_style",k); }catch(e){} P.setStyle(k); $("stl").textContent = k === "sat" ? "Mapa" : "Satélite"; };
   }
   renderList();
-  $("demoAsk").onclick = demoAsk;
+  
   loadPerks(); setInterval(checkPend, 20000); document.addEventListener("visibilitychange", checkPend); checkPend();
   $("go").classList.add("loading"); $("golbl").textContent = "A localizar…";
   const p = await locate();
