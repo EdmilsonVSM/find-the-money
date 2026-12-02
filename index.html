@@ -105,10 +105,15 @@ button{font-family:inherit;cursor:pointer}
 .phone[data-nav] .body,.phone[data-nav] .mtop,.phone[data-nav] .go,.phone[data-nav] .sugg,.phone[data-nav] .loc{display:none}
 .phone[data-nav] .mapbox{flex:1 1 auto}
 .phone[data-nav] .fab{bottom:auto;top:96px}
+.perk{background:var(--brand-soft);color:var(--brand-dark);border-radius:10px;padding:8px 12px;font-size:12.5px;font-weight:600;margin:0 0 4px}
+.ask{display:none;position:absolute;z-index:700;left:10px;right:10px;bottom:10px;background:#fff;border-radius:18px;padding:14px;box-shadow:0 4px 18px rgba(14,31,69,.45)}
+.ask.on{display:block}
+.ask b{font-size:15px}
 </style>
 </head>
 <body>
 <div class="phone" id="phone" data-v="list">
+  <div class="ask" id="ask" role="dialog" aria-live="polite"></div>
   <div class="views">
 
     <section class="view on" id="v-list">
@@ -130,9 +135,10 @@ button{font-family:inherit;cursor:pointer}
       </div>
       <div class="body">
         <div class="chips" id="chips" role="group" aria-label="Filtrar por banco" style="margin-top:0"></div>
+        <div class="perk" id="perk" style="display:none"></div>
         <div class="row"><b id="count">Caixas disponíveis</b><span id="taxa"></span></div>
         <div id="cards"></div>
-        <p class="note"><span id="srcnote"></span> Pino com nota = ATM (a cor mostra o estado). Edifício roxo = agência, pode ter ATM. O estado com ou sem dinheiro vem de relatos de utilizadores que chegaram ao ATM e expira ao fim de 90 minutos.</p>
+        <p class="note"><span id="srcnote"></span> Pino com nota = ATM (a cor mostra o estado). Edifício roxo = agência, pode ter ATM. O estado vem das respostas de utilizadores que chegaram ao ATM (GPS a menos de 80 m) e expira ao fim de 90 minutos: verde = provável ter dinheiro, laranja = pouco provável, vermelho = provavelmente sem, cinzento = sem informação.</p>
       </div>
     </section>
 
@@ -158,6 +164,9 @@ const CONFIG = {
   atmFile: "atms.json",           // lista de ATMs já descarregada (instantânea). Se não existir, usa a pesquisa ao vivo
   agencyPrice: 0,                 // custo da rota até uma agência (kz). 0 = grátis, porque ainda não há estado de dinheiro para vender
   reportTtlMin: 90,               // quanto tempo um relato "com/sem dinheiro" vale
+  server: "https://findmoney.edmilsonmanuel369.workers.dev",  // mini servidor (Cloudflare Worker): guarda as respostas e calcula o estado
+  askAfterMin: 10,                // minutos depois de chegar até perguntar "teve dinheiro?"
+  freeEvery: 5,                   // 1 pesquisa grátis a cada 5 respostas válidas (quem aplica a regra é o servidor)
   arriveM: 40,                    // distância (m) para considerar que chegou
   offRouteM: 50,                  // distância (m) fora da rota para recalcular
   router: {                       // rotas OSRM (grátis, só para demonstração)
@@ -196,16 +205,42 @@ function dist(a,b){
   const h=Math.sin(dLa/2)**2+Math.cos(t(a[0]))*Math.cos(t(b[0]))*Math.sin(dLo/2)**2;
   return 2*R*Math.asin(Math.sqrt(h));
 }
-// Relatos "tem / não tem dinheiro". NA DEMO ficam só neste telemóvel (localStorage).
-// No produto real, a SóMoney guarda-os no servidor para todos os utilizadores verem.
-const store = {
-  load(){ try{ return JSON.parse(localStorage.getItem("fm_reports") || "{}"); }catch(e){ return {}; } },
-  save(id,has){ try{ const r = this.load(); r[id] = {has, t:Date.now()}; localStorage.setItem("fm_reports", JSON.stringify(r)); }catch(e){} }
-};
+// ---- Servidor (Worker): estado dos ATMs, respostas e pesquisas grátis ----
+let uidMem = null;
+function userId(){   // na demo: identificador criado neste telemóvel, sem login. A SóMoney liga depois ao perfil real
+  try{
+    let u = localStorage.getItem("fm_uid");
+    if (!u){ u = "u" + (window.crypto && crypto.randomUUID ? crypto.randomUUID().replace(/-/g,"") : Math.random().toString(36).slice(2) + Date.now().toString(36)); localStorage.setItem("fm_uid", u); }
+    return u;
+  }catch(e){ return uidMem || (uidMem = "t" + Math.random().toString(36).slice(2) + Date.now().toString(36)); }
+}
+async function api(path, body){
+  const c = new AbortController(), t = setTimeout(() => c.abort(), 10000);
+  try{
+    const r = await fetch(CONFIG.server + path, body ? {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body), signal:c.signal} : {signal:c.signal});
+    return await r.json();
+  }finally{ clearTimeout(t); }
+}
+let remote = {}, perks = {free:0, toNext:CONFIG.freeEvery}, perksOk = false;
+async function loadStatus(){ try{ const j = await api("/status"); remote = j.status || {}; }catch(e){ console.warn("Servidor (estado):", e); } }
+function showPerks(){
+  const e = $("perk"); if (!e) return;
+  if (!perksOk){ e.style.display = "none"; return; }
+  e.style.display = "block";
+  e.textContent = perks.free > 0
+    ? "Tem " + perks.free + (perks.free === 1 ? " pesquisa grátis" : " pesquisas grátis")
+    : "Faltam " + perks.toNext + (perks.toNext === 1 ? " resposta" : " respostas") + " para ganhar 1 pesquisa grátis";
+}
+async function loadPerks(){
+  try{ const j = await api("/me?user=" + encodeURIComponent(userId())); if (typeof j.free === "number"){ perks = {free:j.free, toNext:j.toNext}; perksOk = true; } }
+  catch(e){ console.warn("Servidor (conta):", e); }
+  showPerks();
+}
 function status(id){
-  const r = store.load()[id];
-  if (r){ const m = Math.round((Date.now() - r.t) / 60000);
-    if (m <= CONFIG.reportTtlMin){ const ago = m < 1 ? "agora" : "há " + m + " min"; return r.has ? ["Com dinheiro · " + ago,"t-ok"] : ["Sem dinheiro · " + ago,"t-no"]; } }
+  const s = remote[id];
+  if (s === "ok") return ["Provável ter dinheiro","t-ok"];
+  if (s === "low") return ["Pouco provável ter dinheiro","t-low"];
+  if (s === "no") return ["Provavelmente sem dinheiro","t-no"];
   return ["Sem informação","t-un"];
 }
 const colors = {"t-ok":"#14805e","t-low":"#d99a10","t-no":"#b3392f","t-un":"#6b7a99","t-ag":"#6a3fc8"};
@@ -436,11 +471,13 @@ async function searchAtms(){
     if (P.zoom() < CONFIG.minZoom) P.setZoom(CONFIG.minZoom);
     await P.settle();
     origin = me || P.center();
+    const stP = loadStatus();
     let list = null;
     if (P.name === "google"){ try{ list = await googleAtms(); }catch(e){ console.warn("Google Places falhou, a usar OpenStreetMap:", e); } }
     if (!list) list = await osmAtms();
     const seen = {};
     all = list.filter(a => { const k = a.kind + a.bank + a.lat.toFixed(4) + a.lon.toFixed(4); if (seen[k]) return false; seen[k] = 1; return true; }).sort((a,b) => a.dist - b.dist);
+    await stP;
     searched = true; bank = "Todos"; renderList();
     if (!all.length) say("Nenhum ATM registado nesta zona do mapa. Mova o mapa ou afaste um pouco o zoom.");
   }catch(e){
@@ -476,7 +513,7 @@ function openDetail(a){
     '<h2>' + esc(a.bank) + '</h2><div class="pl">' + esc(a.place || "Morada não indicada") + '</div>' +
     '<div class="facts"><div><small>Distância</small>' + km(a.dist) + '</div><div><small>Horário</small>' + esc(a.hours) + '</div><div><small>Moeda</small>AOA</div></div>' +
     '<small style="color:var(--muted);font-size:12px">Custo desta pesquisa</small>' +
-    '<div class="cost"><b>' + (priceOf(a) ? fmt(priceOf(a)) : 'Grátis') + '</b><small>' + (priceOf(a) ? 'Débito directo' : 'Agência: ainda sem estado de dinheiro') + '</small></div>' +
+    '<div class="cost"><b>' + (!priceOf(a) || (a.kind !== "bank" && perks.free > 0) ? 'Grátis' : fmt(priceOf(a))) + '</b><small>' + (!priceOf(a) ? 'Agência: ainda sem estado de dinheiro' : a.kind !== "bank" && perks.free > 0 ? 'Usa 1 das suas ' + perks.free + ' pesquisas grátis' : 'Débito directo') + '</small></div>' +
     '<p class="err" id="err" hidden></p><button class="btn" id="conf">Confirmar e iniciar rota</button></div>';
   $("back").onclick = () => show("list");
   $("conf").onclick = confirmar;
@@ -516,7 +553,7 @@ function navUI(){
   $("navins").textContent = "A calcular rota…"; $("navsub").textContent = "";
   $("navbot").innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b style="font-size:15px">' + esc(a.bank) + '</b><span class="tag ' + a.st[1] + '">' + esc(a.st[0]) + '</span></div>' +
     '<div class="nbtns"><button id="nvMode">' + (nav.mode === "car" ? "De carro" : "A pé") + '</button><button id="nvSim">Simular chegada</button><button id="nvEnd">Terminar</button></div>';
-  $("nvEnd").onclick = () => endNav(); $("nvSim").onclick = arrive;
+  $("nvEnd").onclick = () => endNav(); $("nvSim").onclick = () => arrive(true);
   $("nvMode").onclick = () => { nav.mode = nav.mode === "car" ? "foot" : "car"; nav.fitted = 0; navUI(); loadRoute(me || P.center()); };
 }
 async function loadRoute(from){
@@ -543,7 +580,7 @@ function showStep(pos){
 function onPos(p){
   if (!nav || nav.arrived) return;
   me = [p.coords.latitude, p.coords.longitude]; P.me(me); P.view(me);
-  if (dist(me,[nav.a.lat,nav.a.lon]) < CONFIG.arriveM) return arrive();
+  if (dist(me,[nav.a.lat,nav.a.lon]) < CONFIG.arriveM) return arrive(false);
   if (nav.pts && nav.pts.length > 1){
     let m = 1e9; for (let i = 1; i < nav.pts.length; i++){ const d = segDist(me,nav.pts[i-1],nav.pts[i]); if (d < m) m = d; }
     if (m > CONFIG.offRouteM && Date.now() - nav.last > 10000){ nav.last = Date.now(); $("navins").textContent = "A recalcular…"; loadRoute(me); return; }
@@ -565,28 +602,74 @@ function endNav(){
   nav = null; delete $("phone").dataset.nav; P.clearRoute(); renderList();
   setTimeout(() => P.refresh(), 60);
 }
-function arrive(){
+// ---- Chegada, pergunta "teve dinheiro?" e envio da resposta ----
+const PEND = "fm_pending";
+let asking = false;
+function getPend(){ try{ return JSON.parse(localStorage.getItem(PEND) || "null"); }catch(e){ return null; } }
+function setPend(p){ try{ if (p) localStorage.setItem(PEND, JSON.stringify(p)); else localStorage.removeItem(PEND); }catch(e){} }
+const REASON = {"longe do ATM":"Só conta quando o GPS confirma que está a menos de 80 m do ATM."};
+async function sendReport(a, has, pos){
+  if (!pos){ say("Sem localização do telemóvel: a resposta não pode ser validada, por isso não conta.", 7000); return false; }
+  try{
+    const j = await api("/report", {user_id:userId(), atm_id:a.id, answer:has ? 1 : 0, lat:pos[0], lon:pos[1], atm_lat:a.lat, atm_lon:a.lon});
+    if (!j.ok){ const r = j.reason || j.error || "erro"; say(REASON[r] || (r.charAt(0).toUpperCase() + r.slice(1) + "."), 8000); return false; }
+    perks = {free:j.free, toNext:j.toNext}; perksOk = true; showPerks();
+    await loadStatus(); renderList();
+    say(j.toNext === CONFIG.freeEvery ? "Obrigado! Ganhou 1 pesquisa grátis." : "Obrigado! Faltam " + j.toNext + " respostas válidas para uma pesquisa grátis.", 7000);
+    return true;
+  }catch(e){ say("Não foi possível enviar a resposta agora. Verifique a ligação e tente outra vez.", 7000); return false; }
+}
+function arrive(sim){
   if (!nav || nav.arrived) return;
-  nav.arrived = true; const a = nav.a;
+  nav.arrived = true; const a = nav.a, proof = sim || !me ? null : [me[0], me[1]];   // prova: posição real do GPS à chegada
   if (nav.watch != null){ navigator.geolocation.clearWatch(nav.watch); nav.watch = null; }
   try{ navigator.vibrate && navigator.vibrate([200,100,200]); }catch(e){}
-  try{ if ("Notification" in window && Notification.permission === "granted" && document.hidden) new Notification("Chegou ao ATM", {body:"Este ATM tem dinheiro? Toque para responder."}); }catch(e){}
   $("navins").textContent = "Chegou ao destino"; $("navsub").textContent = a.bank;
   $("navbot").innerHTML = a.kind === "bank"
     ? '<b>Chegou à agência</b><div style="font-size:12.5px;color:var(--muted);margin-top:2px">Pode haver ATM lá dentro. Ainda não guardamos o estado do dinheiro das agências.</div><div class="nbtns"><button class="pri" data-r="x">Terminar</button></div>'
-    : '<b>Este ATM tem dinheiro?</b><div style="font-size:12.5px;color:var(--muted);margin-top:2px">A sua resposta ajuda quem vem a seguir.</div>' +
-    '<div class="nbtns"><button class="pri" data-r="1">Sim, tem</button><button data-r="0">Não tem</button><button data-r="x">Saltar</button></div>';
+    : '<b>Este ATM tem dinheiro?</b><div style="font-size:12.5px;color:var(--muted);margin-top:2px">A sua resposta ajuda quem vem a seguir. Se ainda não tentou levantar, pergunto daqui a ' + CONFIG.askAfterMin + ' minutos.</div>' +
+    '<div class="nbtns"><button class="pri" data-r="1">Sim, tem</button><button data-r="0">Não tem</button><button data-r="l">Mais tarde</button></div>' +
+    '<button class="link" style="color:var(--muted)" data-r="x">Saltar</button>';
   $("navbot").querySelectorAll("button").forEach(b => b.onclick = () => {
-    const r = b.dataset.r; if (r !== "x") store.save(a.id, r === "1");
-    endNav(); say(r === "x" ? "Pesquisa terminada." : "Obrigado! O estado ficou guardado para os próximos utilizadores.", 6000);
+    const r = b.dataset.r;
+    endNav();
+    if (r === "x") return say("Pesquisa terminada.", 5000);
+    if (r === "l"){
+      if (!proof) return say("Em simulação a pergunta não fica agendada: só conta com o GPS real junto ao ATM.", 8000);
+      setPend({id:a.id, bank:a.bank, lat:a.lat, lon:a.lon, la:proof[0], lo:proof[1], due:Date.now() + CONFIG.askAfterMin * 60000});
+      return say("Combinado. Pergunto daqui a " + CONFIG.askAfterMin + " minutos, com o app aberto.", 6000);
+    }
+    sendReport(a, r === "1", proof || me);
   });
 }
-function confirmar(){
-  const pr = priceOf(cur), r = pr ? wallet.debit(pr) : {ok:true};
-  if (!r.ok){ const e = $("err"); e.hidden = false; e.textContent = "Saldo insuficiente. Precisas de " + fmt(pr) + "."; return; }
+function closeAsk(){ asking = false; $("ask").classList.remove("on"); $("ask").innerHTML = ""; }
+function checkPend(){
+  const p = getPend(); if (!p || nav || asking || Date.now() < p.due) return;
+  if (Date.now() - p.due > 6 * 3600000){ setPend(null); return; }   // demasiado tarde: o relato já não serviria
+  asking = true;
+  try{ if ("Notification" in window && Notification.permission === "granted" && document.hidden) new Notification("Teve dinheiro no ATM?", {body:p.bank + ". Toque para responder."}); }catch(e){}
+  $("ask").innerHTML = '<b>Teve dinheiro no ATM ' + esc(p.bank) + '?</b><div style="font-size:12.5px;color:var(--muted);margin-top:2px">Chegou lá há ' + CONFIG.askAfterMin + ' minutos. A sua resposta ajuda quem vem a seguir.</div>' +
+    '<div class="nbtns"><button class="pri" data-r="1">Sim, teve</button><button data-r="0">Não teve</button><button data-r="x">Saltar</button></div>';
+  $("ask").classList.add("on");
+  $("ask").querySelectorAll("button").forEach(b => b.onclick = async () => {
+    const r = b.dataset.r; setPend(null); closeAsk();
+    if (r === "x") return;
+    await sendReport({id:p.id, lat:p.lat, lon:p.lon}, r === "1", [p.la, p.lo]);   // posição guardada à chegada
+  });
+}
+async function confirmar(){
+  const a = cur, pr = priceOf(a), btn = $("conf"); btn.disabled = true;
+  let free = false;
+  if (pr && a.kind !== "bank" && perks.free > 0){
+    try{ const j = await api("/spend", {user_id:userId()}); free = !!j.ok; }catch(e){}
+    await loadPerks();
+  }
+  const r = pr && !free ? wallet.debit(pr) : {ok:true};
+  if (!r.ok){ btn.disabled = false; const e = $("err"); e.hidden = false; e.textContent = "Saldo insuficiente. Precisas de " + fmt(pr) + "."; return; }
   renderBal();
-  startNav(cur);
-  if (pr) say("Débito de " + fmt(pr) + " · Ref. FM-2026-" + String(++refN).padStart(4,"0"), 5000);
+  startNav(a);
+  if (free) say("Pesquisa grátis usada · Ref. FM-2026-" + String(++refN).padStart(4,"0"), 5000);
+  else if (pr) say("Débito de " + fmt(pr) + " · Ref. FM-2026-" + String(++refN).padStart(4,"0"), 5000);
 }
 
 // =================== ARRANQUE ===================
@@ -605,6 +688,7 @@ async function start(){
     $("stl").onclick = () => { const k = styleNow() === "sat" ? "map" : "sat"; try{ localStorage.setItem("fm_style",k); }catch(e){} P.setStyle(k); $("stl").textContent = k === "sat" ? "Mapa" : "Satélite"; };
   }
   renderList();
+  loadPerks(); setInterval(checkPend, 20000); document.addEventListener("visibilitychange", checkPend); checkPend();
   $("go").classList.add("loading"); $("golbl").textContent = "A localizar…";
   const p = await locate();
   if (p) P.view(p,16);
