@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Find the Money – Demonstração</title>
+<title>Find the Money</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -144,7 +144,6 @@ h1,h2,h3,p,b,small,.pl,.toast,.perk,.navtop,.navbot,.ask,.stat{text-wrap:balance
 .legend span{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
 .legend i{width:9px;height:9px;border-radius:50%}
 .credit{font-size:11px;color:var(--muted);margin:6px 0 2px}
-.demo{display:block;margin:4px auto 14px;border:0;background:none;color:var(--brand);font-size:12px;font-weight:600;text-decoration:underline}
 /* Cartão da pergunta */
 .ask{text-align:center;padding:18px 16px 14px;animation:up .28s ease-out}
 @keyframes up{from{transform:translateY(24px);opacity:0}}
@@ -161,7 +160,7 @@ h1,h2,h3,p,b,small,.pl,.toast,.perk,.navtop,.navbot,.ask,.stat{text-wrap:balance
   <div class="views">
 
     <section class="view on" id="v-list">
-      <div class="hd"><div><small>Find the Money</small><h1>Perto de Si</h1></div><div class="bal"><span>Saldo de Teste</span><span id="bal" style="opacity:1;font-size:13px;font-weight:700"></span></div></div>
+      <div class="hd"><div><small>Find the Money</small><h1>Perto de Si</h1></div><div class="bal"><span>Saldo</span><span id="bal" style="opacity:1;font-size:13px;font-weight:700"></span></div></div>
       <div class="mapbox">
         <div id="map" role="application" aria-label="Mapa de ATMs"></div>
         <div class="mtop">
@@ -195,9 +194,9 @@ h1,h2,h3,p,b,small,.pl,.toast,.perk,.navtop,.navbot,.ask,.stat{text-wrap:balance
 <script>
 // ---- Configuração: tudo o que muda fica aqui ----
 const CONFIG = {
-  googleKey: "",                  // cole aqui a chave do Google (Maps Demo Key). Vazio = usa OpenStreetMap
+  googleKey: "",                  // cole aqui a chave do Google (chave do Google Maps). Vazio = usa OpenStreetMap
   price: 12.3,                    // custo por consulta, em kz
-  startBalance: 5000,             // saldo de teste
+  startBalance: 5000,             // saldo inicial
   fallback: [-8.8383, 13.2344],   // Luanda, usado se a localização falhar
   minZoom: 14,                    // zoom mínimo para pesquisar ATMs
   overpass: [                     // plano B dos ATMs (OpenStreetMap); tenta os três ao mesmo tempo
@@ -213,7 +212,7 @@ const CONFIG = {
   freeEvery: 5,                   // 1 pesquisa grátis a cada 5 respostas válidas (quem aplica a regra é o servidor)
   arriveM: 40,                    // distância (m) para considerar que chegou
   offRouteM: 50,                  // distância (m) fora da rota para recalcular
-  router: {                       // rotas OSRM (grátis, só para demonstração)
+  router: {                       // rotas OSRM (grátis)
     foot: "https://routing.openstreetmap.de/routed-foot/route/v1/driving/",
     car: "https://routing.openstreetmap.de/routed-car/route/v1/driving/",
     carBackup: "https://router.project-osrm.org/route/v1/driving/"
@@ -224,7 +223,7 @@ const CONFIG = {
   roads: "https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}" // nomes das ruas
 };
 
-// Carteira de teste: imita a ligação que a SóMoney fará no módulo real
+// Carteira: a SóMoney liga aqui o saldo e o débito reais no módulo final
 const wallet = {
   balance: CONFIG.startBalance,
   debit(a){ if (this.balance < a) return {ok:false}; this.balance -= a; return {ok:true}; }
@@ -251,7 +250,7 @@ function dist(a,b){
 }
 // ---- Servidor (Worker): estado dos ATMs, respostas e pesquisas grátis ----
 let uidMem = null;
-function userId(){   // na demo: identificador criado neste telemóvel, sem login. A SóMoney liga depois ao perfil real
+function userId(){   // identificador criado neste telemóvel, sem login. A SóMoney liga depois ao perfil real
   try{
     let u = localStorage.getItem("fm_uid");
     if (!u){ u = "u" + (window.crypto && crypto.randomUUID ? crypto.randomUUID().replace(/-/g,"") : Math.random().toString(36).slice(2) + Date.now().toString(36)); localStorage.setItem("fm_uid", u); }
@@ -393,7 +392,7 @@ const google_ = {
 };
 const onMove = () => { $("sugg").style.display = "none"; };
 
-// se o Google recusar a chave, passa para o OpenStreetMap sem partir a demo
+// se o Google recusar a chave, passa para o OpenStreetMap sem partir o site
 window.gm_authFailure = async () => {
   if (!P || P.name !== "google") return;
   const c = P.center();
@@ -600,8 +599,8 @@ function navUI(){
   const a = nav.a;
   $("navins").textContent = "A calcular rota…"; $("navsub").textContent = "";
   $("navbot").innerHTML = '<div style="display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:8px"><b style="font-size:15px">' + esc(a.bank) + '</b><span class="tag ' + a.st[1] + '">' + esc(a.st[0]) + '</span></div>' +
-    '<div class="nbtns"><button id="nvMode">' + (nav.mode === "car" ? "De Carro" : "A Pé") + '</button><button id="nvSim">Simular Chegada</button><button id="nvEnd">Terminar</button></div>';
-  $("nvEnd").onclick = () => endNav(); $("nvSim").onclick = () => arrive(true);
+    '<div class="nbtns"><button id="nvMode">' + (nav.mode === "car" ? "De Carro" : "A Pé") + '</button><button id="nvEnd">Terminar</button></div>';
+  $("nvEnd").onclick = () => endNav();
   $("nvMode").onclick = () => { nav.mode = nav.mode === "car" ? "foot" : "car"; nav.fitted = 0; navUI(); loadRoute(me || P.center()); };
 }
 async function loadRoute(from){
@@ -628,7 +627,7 @@ function showStep(pos){
 function onPos(p){
   if (!nav || nav.arrived) return;
   me = [p.coords.latitude, p.coords.longitude]; P.me(me); P.view(me);
-  if (dist(me,[nav.a.lat,nav.a.lon]) < CONFIG.arriveM) return arrive(false);
+  if (dist(me,[nav.a.lat,nav.a.lon]) < CONFIG.arriveM) return arrive();
   if (nav.pts && nav.pts.length > 1){
     let m = 1e9; for (let i = 1; i < nav.pts.length; i++){ const d = segDist(me,nav.pts[i-1],nav.pts[i]); if (d < m) m = d; }
     if (m > CONFIG.offRouteM && Date.now() - nav.last > 10000){ nav.last = Date.now(); $("navins").textContent = "A recalcular…"; loadRoute(me); return; }
@@ -643,7 +642,7 @@ async function startNav(a){
   if ("Notification" in window && Notification.permission === "default"){ try{ Notification.requestPermission(); }catch(e){} }
   if (navigator.geolocation) nav.watch = navigator.geolocation.watchPosition(onPos, () => {}, {enableHighAccuracy:true, maximumAge:3000, timeout:15000});
   await loadRoute(me || P.center());
-  if (!me) say("Sem localização do telemóvel: a rota parte do centro do mapa. Use “Simular chegada” para mostrar o fim do fluxo.", 8000);
+  if (!me) say("Sem localização do telemóvel: a rota parte do centro do mapa.", 8000);
 }
 function endNav(){
   if (nav && nav.watch != null) navigator.geolocation.clearWatch(nav.watch);
@@ -667,9 +666,9 @@ async function sendReport(a, has, pos){
     return true;
   }catch(e){ say("Não foi possível enviar a resposta agora. Verifique a ligação e tente outra vez.", 7000); return false; }
 }
-function arrive(sim){
+function arrive(){
   if (!nav || nav.arrived) return;
-  nav.arrived = true; const a = nav.a, proof = sim || !me ? null : [me[0], me[1]];   // prova: posição real do GPS à chegada
+  nav.arrived = true; const a = nav.a, proof = !me ? null : [me[0], me[1]];   // prova: posição real do GPS à chegada
   if (nav.watch != null){ navigator.geolocation.clearWatch(nav.watch); nav.watch = null; }
   try{ navigator.vibrate && navigator.vibrate([200,100,200]); }catch(e){}
   $("navins").textContent = "Chegou ao Destino"; $("navsub").textContent = a.bank;
@@ -683,7 +682,7 @@ function arrive(sim){
     endNav();
     if (r === "x") return say("Pesquisa terminada.", 5000);
     if (r === "l"){
-      if (!proof) return say("Em simulação a pergunta não fica agendada: só conta com o GPS real junto ao ATM.", 8000);
+      if (!proof) return say("Sem localização do telemóvel: a pergunta não pode ser agendada.", 8000);
       setPend({id:a.id, bank:a.bank, lat:a.lat, lon:a.lon, la:proof[0], lo:proof[1], due:Date.now() + CONFIG.askAfterMin * 60000});
       return say("Combinado. Pergunto daqui a " + CONFIG.askAfterMin + " minutos, com o app aberto.", 6000);
     }
@@ -693,10 +692,10 @@ function arrive(sim){
 const NICON = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96"><rect width="96" height="96" rx="22" fill="#1b4fd8"/><rect x="18" y="30" width="60" height="36" rx="6" fill="none" stroke="#fff" stroke-width="5"/><circle cx="48" cy="48" r="9" fill="#fff"/></svg>');
 const ASK_ICON = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="12" rx="2.5"/><circle cx="12" cy="12" r="2.6"/><path d="M6.5 9.5v.01M17.5 14.5v.01"/></svg>';
 function closeAsk(){ asking = false; $("ask").classList.remove("on"); $("ask").innerHTML = ""; }
-function showAsk(p, demo){
+function showAsk(p){
   asking = true;
   try{
-    if ("Notification" in window && Notification.permission === "granted" && (demo || document.hidden)){
+    if ("Notification" in window && Notification.permission === "granted" && document.hidden){
       const n = new Notification("Teve dinheiro no ATM?", {body:p.bank + " · Toque para responder", icon:NICON, badge:NICON, tag:"fm-ask"});
       n.onclick = () => { try{ window.focus(); n.close(); }catch(e){} };
     }
@@ -705,8 +704,7 @@ function showAsk(p, demo){
     '<div class="nbtns"><button class="pri" data-r="1">Sim, Teve</button><button data-r="0">Não Teve</button></div><button class="link" data-r="x">Saltar</button>';
   $("ask").classList.add("on");
   $("ask").querySelectorAll("button").forEach(b => b.onclick = async () => {
-    const r = b.dataset.r; if (!demo) setPend(null); closeAsk();
-    if (demo) return say("Teste: a resposta não foi enviada.", 5000);
+    const r = b.dataset.r; setPend(null); closeAsk();
     if (r === "x") return;
     await sendReport({id:p.id, lat:p.lat, lon:p.lon}, r === "1", [p.la, p.lo]);   // posição guardada à chegada
   });
@@ -714,12 +712,7 @@ function showAsk(p, demo){
 function checkPend(){
   const p = getPend(); if (!p || nav || asking || Date.now() < p.due) return;
   if (Date.now() - p.due > 6 * 3600000){ setPend(null); return; }   // demasiado tarde: o relato já não serviria
-  showAsk(p, false);
-}
-async function demoAsk(){
-  if (asking) return;
-  if ("Notification" in window && Notification.permission === "default"){ try{ await Notification.requestPermission(); }catch(e){} }
-  showAsk({bank:"BCI"}, true);
+  showAsk(p);
 }
 async function confirmar(){
   const a = cur, pr = priceOf(a), btn = $("conf"); btn.disabled = true;
