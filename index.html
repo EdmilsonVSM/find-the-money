@@ -90,6 +90,8 @@ button{font-family:inherit;cursor:pointer}
 .toast{position:absolute;z-index:560;left:12px;right:12px;bottom:70px;background:#0e1f45;color:#fff;padding:11px 14px;border-radius:12px;font-size:12.5px;line-height:1.4;display:none}
 .go:focus-visible,.fab:focus-visible,.sbtn:focus-visible,.sugg button:focus-visible{outline:3px solid #f0a928;outline-offset:2px}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.stl{position:absolute;z-index:500;right:12px;top:64px;height:32px;padding:0 14px;border:0;border-radius:16px;background:#fff;color:var(--brand);font-weight:700;font-size:12px;box-shadow:0 2px 8px rgba(14,31,69,.25)}
+.phone[data-nav] .stl{display:none}
 .t-un{background:#e9edf5!important;color:#44506b!important}
 .navtop,.navbot{display:none;position:absolute;z-index:520;left:10px;right:10px}
 .navtop{top:10px;background:var(--brand);color:#fff;border-radius:16px;padding:12px 14px;box-shadow:0 3px 12px rgba(14,31,69,.35)}
@@ -118,6 +120,7 @@ button{font-family:inherit;cursor:pointer}
         </div>
         <div class="sugg" id="sugg"></div>
         <div class="loc" id="loc">A localizar…</div>
+        <button class="stl" id="stl" aria-label="Mudar tipo de mapa">Satélite</button>
         <button class="fab" id="locate" aria-label="Usar a minha localização"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button>
         <button class="go" id="go"><span class="spin"></span><span id="golbl">Pesquisar ATMs neste mapa</span></button>
         <div class="navtop" id="navtop"><b id="navins"></b><small id="navsub"></small></div>
@@ -161,7 +164,9 @@ const CONFIG = {
     carBackup: "https://router.project-osrm.org/route/v1/driving/"
   },
   tiles: "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}",      // fundo limpo (Esri), sem chave
-  labels: "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}"  // nomes das ruas
+  labels: "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}",  // nomes das ruas
+  imagery: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",   // foto de satélite, sem linhas
+  roads: "https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}" // nomes das ruas
 };
 
 // Carteira de teste: imita a ligação que a SóMoney fará no módulo real
@@ -210,15 +215,21 @@ function pin(c){ return L.divIcon({className:"",html:'<div class="pin" style="ba
 const meIcon = L.divIcon({className:"",html:'<div class="me"></div>',iconSize:[16,16],iconAnchor:[8,8]});
 function pinUrl(c){ return "data:image/svg+xml;utf-8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="34" height="42" viewBox="0 0 34 42"><path d="M17 41C17 41 3 27 3 16a14 14 0 0 1 28 0c0 11-14 25-14 25z" fill="' + c + '" stroke="#fff" stroke-width="3"/><circle cx="17" cy="16" r="5" fill="#fff"/></svg>'); }
 
+function styleNow(){ try{ return localStorage.getItem("fm_style") || "sat"; }catch(e){ return "sat"; } }
+function layersFor(k){
+  return k === "sat"
+    ? [L.tileLayer(CONFIG.imagery,{maxZoom:19,maxNativeZoom:18,attribution:"Tiles © Esri"}), L.tileLayer(CONFIG.roads,{maxZoom:19,maxNativeZoom:17})]
+    : [L.tileLayer(CONFIG.tiles,{maxZoom:19,maxNativeZoom:16,attribution:"Tiles © Esri"}), L.tileLayer(CONFIG.labels,{maxZoom:19,maxNativeZoom:16})];
+}
 const osm = {
   name:"osm",
   async init(el,c,z,onMove){
     this.map = L.map(el,{zoomControl:false}).setView(c,z);
-    L.tileLayer(CONFIG.tiles,{maxZoom:19,maxNativeZoom:16,attribution:"Tiles © Esri"}).addTo(this.map);
-    L.tileLayer(CONFIG.labels,{maxZoom:19,maxNativeZoom:16}).addTo(this.map);
+    this.setStyle(styleNow());
     this.layer = L.layerGroup().addTo(this.map); this.m = null;
     this.map.on("movestart click", onMove);
   },
+  setStyle(k){ if (this.bl) this.bl.forEach(l => l.remove()); this.bl = layersFor(k); this.bl.forEach(l => l.addTo(this.map)); },
   view(c,z){ this.map.setView(c, z || this.map.getZoom()); },
   zoom(){ return this.map.getZoom(); }, setZoom(z){ this.map.setZoom(z); },
   settle(){ return wait(150); },
@@ -230,8 +241,7 @@ const osm = {
   mini(el,a,color){
     if (this.mm) this.mm.remove();
     this.mm = L.map(el,{zoomControl:false,attributionControl:false}).setView([a.lat,a.lon],16);
-    L.tileLayer(CONFIG.tiles,{maxZoom:19,maxNativeZoom:16}).addTo(this.mm);
-    L.tileLayer(CONFIG.labels,{maxZoom:19,maxNativeZoom:16}).addTo(this.mm);
+    layersFor(styleNow()).forEach(l => l.addTo(this.mm));
     L.marker([a.lat,a.lon],{icon:pin(color)}).addTo(this.mm);
     setTimeout(() => this.mm.invalidateSize(), 80);
   },
@@ -307,7 +317,7 @@ function locate(){
     navigator.geolocation.getCurrentPosition(p => {
       me = [p.coords.latitude, p.coords.longitude];
       P.me(me); $("loc").textContent = "Perto de ti"; res(me);
-    }, () => res(null), {enableHighAccuracy:false, timeout:7000, maximumAge:600000});
+    }, () => res(null), {enableHighAccuracy:false, timeout:5000, maximumAge:600000});
   });
 }
 $("locate").onclick = async () => {
@@ -359,7 +369,7 @@ async function overpass(q){
   const ctls = [], why = [];
   const tries = CONFIG.overpass.map(async u => {
     const c = new AbortController(); ctls.push(c);
-    const t = setTimeout(() => c.abort(), 15000), h = u.split("/")[2];
+    const t = setTimeout(() => c.abort(), 9000), h = u.split("/")[2];
     try{
       const r = await fetch(u,{method:"POST",body:"data=" + encodeURIComponent(q),signal:c.signal,headers:{"Content-Type":"application/x-www-form-urlencoded"}});
       if (!r.ok) throw new Error("erro " + r.status);
@@ -570,6 +580,11 @@ async function start(){
   }
   if (!P){ P = osm; await P.init($("map"),c,16,onMove); }
   $("srcnote").textContent = note;
+  if (P.name === "google") $("stl").style.display = "none";
+  else{
+    $("stl").textContent = styleNow() === "sat" ? "Mapa" : "Satélite";
+    $("stl").onclick = () => { const k = styleNow() === "sat" ? "map" : "sat"; try{ localStorage.setItem("fm_style",k); }catch(e){} P.setStyle(k); $("stl").textContent = k === "sat" ? "Mapa" : "Satélite"; };
+  }
   renderList();
   $("go").classList.add("loading"); $("golbl").textContent = "A localizar…";
   const p = await locate();
