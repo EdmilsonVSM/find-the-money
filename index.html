@@ -797,7 +797,7 @@ async function sendReport(a, has, pos, at){
     const j = await postReport(r);
     if (!j.ok){ const m = j.reason; say(REASON[m] || (m.charAt(0).toUpperCase() + m.slice(1) + "."), 8000); return false; }
     await accepted(j);
-    say(j.corrected ? "Resposta corrigida. Obrigado!" : j.toNext === CONFIG.freeEvery ? "Obrigado! Ganhou 1 pesquisa grátis." : "Obrigado! Faltam " + j.toNext + " respostas válidas para uma pesquisa grátis.", 7000);
+    say(j.corrected ? "Resposta corrigida. Obrigado!" : j.counted === false ? "Obrigado! Hoje já atingiu o limite de respostas que contam para pesquisas grátis." : j.toNext === CONFIG.freeEvery ? "Obrigado! Ganhou 1 pesquisa grátis." : "Obrigado! Faltam " + j.toNext + " respostas válidas para uma pesquisa grátis.", 7000);
     return true;
   }catch(e){ setQueue([...getQueue(), r]); say("Sem ligação. A sua resposta ficou guardada e será enviada quando houver internet.", 7000); return false; }
 }
