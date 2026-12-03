@@ -420,7 +420,7 @@ window.gm_authFailure = async () => {
 // =================== LOCALIZAÇÃO ===================
 function setMe(p){
   me = [p.coords.latitude, p.coords.longitude];
-  P.me(me); $("loc").textContent = "Perto de ti";
+  P.me(me); $("loc").textContent = "Perto de Si";
 }
 function locate(fresh){
   return new Promise(res => {
@@ -789,11 +789,8 @@ function arrive(){
   schedule(a, me, CONFIG.askAfterMin);   // prova: posição real do GPS à chegada
   $("navins").textContent = "Chegou ao Destino"; $("navsub").textContent = a.bank;
   $("navbot").innerHTML = '<b>' + (a.kind === "bank" ? "Chegou à agência" : "Chegou ao ATM") + '</b><div style="font-size:12.5px;color:var(--muted);margin-top:2px">Daqui a ' + CONFIG.askAfterMin + ' minutos pergunto se tem dinheiro.</div>' +
-    '<div class="nbtns"><button class="pri" data-r="now">Responder Já</button><button data-r="x">Fechar</button></div>';
-  $("navbot").querySelectorAll("button").forEach(b => b.onclick = () => {
-    if (b.dataset.r === "x") return endNav();
-    const p = getPend(); endNav(); if (p) showAsk(p);
-  });
+    '<div class="nbtns"><button class="pri">Fechar</button></div>';
+  $("navbot").querySelector("button").onclick = endNav;
 }
 function schedule(a, pos, min){
   markAsked(a.id);
@@ -851,9 +848,8 @@ function showAsk(p){
     }
   }catch(e){}
   try{ navigator.vibrate && navigator.vibrate([200,100,200]); }catch(e){}
-  const ag = p.kind === "bank";
-  $("ask").innerHTML = '<div class="ic">' + ASK_ICON + '</div><b>' + (ag ? "O ATM desta agência tem dinheiro?" : "Este ATM tem dinheiro?") + '</b><div class="bk">' + esc(p.bank) + '</div><p>A sua resposta ajuda quem vem a seguir.</p>' +
-    '<div class="nbtns"><button class="pri" data-r="1">Sim, Tem</button><button data-r="0">Não Tem</button></div><button class="link" data-r="x">' + (ag ? "Não sei / não há ATM" : "Não sei") + '</button>';
+  $("ask").innerHTML = '<div class="ic">' + ASK_ICON + '</div><b>' + "Este ATM tem dinheiro?" + '</b><div class="bk">' + esc(p.bank) + '</div><p>A sua resposta ajuda quem vem a seguir.</p>' +
+    '<div class="nbtns"><button class="pri" data-r="1">Sim, Tem</button><button data-r="0">Não Tem</button></div><button class="link" data-r="x">Não sei</button>';
   $("ask").classList.add("on");
   $("ask").querySelectorAll("button").forEach(b => b.onclick = async () => {
     const r = b.dataset.r; setPend(null); closeAsk();
@@ -875,7 +871,7 @@ async function confirmar(){
     await loadPerks();
   }
   const r = pr && !free ? wallet.debit(pr) : {ok:true};
-  if (!r.ok){ btn.disabled = false; const e = $("err"); e.hidden = false; e.textContent = "Saldo insuficiente. Precisas de " + fmt(pr) + "."; return; }
+  if (!r.ok){ btn.disabled = false; const e = $("err"); e.hidden = false; e.textContent = "Saldo insuficiente. Precisa de " + fmt(pr) + "."; return; }
   renderBal();
   startNav(a);
   if (free) say("Pesquisa grátis usada · Ref. FM-2026-" + String(++refN).padStart(4,"0"), 5000);
