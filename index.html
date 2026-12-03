@@ -542,6 +542,26 @@ function dedupe(list){
   return list.filter(a => { const k = a.kind + a.bank + a.lat.toFixed(4) + a.lon.toFixed(4); if (seen[k]) return false; seen[k] = 1; known.set(a.id, a); return true; });
 }
 let lastView = null, autoT = null, started = false;
+// A lista do ficheiro aparece logo; depois junta o que há de novo no OpenStreetMap
+const liveDone = [];
+async function addLive(){
+  const loc = await loadLocal();
+  if (!loc || P.name === "google" || P.zoom() < CONFIG.minZoom) return;
+  const v = P.bounds();
+  if (liveDone.some(d => d.s <= v.s && d.n >= v.n && d.w <= v.w && d.e >= v.e)) return;
+  const h = (v.n - v.s) / 2, w = (v.e - v.w) / 2, area = {s:v.s-h, n:v.n+h, w:v.w-w, e:v.e+w};
+  liveDone.push(area);
+  try{
+    const bb = [area.s,area.w,area.n,area.e].map(x => x.toFixed(5)).join(",");
+    const els = await overpass('[out:json][timeout:20];(node["amenity"="atm"](' + bb + ');nwr["atm"="yes"](' + bb + ');nwr["amenity"="bank"](' + bb + '););out center tags 400;');
+    const have = new Set(loc.map(x => x.id)); let added = 0;
+    els.forEach(e => {
+      const id = e.type[0] + e.id, lat = e.lat ?? (e.center && e.center.lat), lon = e.lon ?? (e.center && e.center.lon);
+      if (lat != null && !have.has(id)){ loc.push({id, lat, lon, t:e.tags || {}}); have.add(id); added++; }
+    });
+    if (added && !nav){ all = dedupe(await osmAtms()).sort((a,b) => a.dist - b.dist); renderList(); }
+  }catch(e){ liveDone.splice(liveDone.indexOf(area), 1); console.warn("OpenStreetMap ao vivo:", e); }
+}
 async function searchAtms(auto){
   if (busy) return; busy = true;
   if (!all.length){ loading = true; $("cards").innerHTML = SKEL; }
@@ -557,6 +577,7 @@ async function searchAtms(auto){
     all = dedupe(list).sort((a,b) => a.dist - b.dist);
     await stP;
     searched = true; loading = false;
+    addLive();
     if (!auto || !all.some(a => a.bank === bank)) bank = ["ATMs","Agências"].includes(bank) && auto ? bank : "Todos";
     renderList();
     if (!all.length && !nav) say("Nenhum ATM registado nesta zona do mapa. Mova o mapa ou afaste um pouco o zoom.");
@@ -797,7 +818,7 @@ async function sendReport(a, has, pos, at){
     const j = await postReport(r);
     if (!j.ok){ const m = j.reason; say(REASON[m] || (m.charAt(0).toUpperCase() + m.slice(1) + "."), 8000); return false; }
     await accepted(j);
-    say(j.corrected ? "Resposta corrigida. Obrigado!" : j.counted === false ? "Obrigado! Hoje já atingiu o limite de respostas que contam para pesquisas grátis." : j.toNext === CONFIG.freeEvery ? "Obrigado! Ganhou 1 pesquisa grátis." : "Obrigado! Faltam " + j.toNext + " respostas válidas para uma pesquisa grátis.", 7000);
+    say(j.corrected ? "Resposta corrigida. Obrigado!" : j.unknown ? "Obrigado! Este local é novo na lista, por isso ainda não conta para pesquisas grátis." : j.counted === false ? "Obrigado! Hoje já atingiu o limite de respostas que contam para pesquisas grátis." : j.toNext === CONFIG.freeEvery ? "Obrigado! Ganhou 1 pesquisa grátis." : "Obrigado! Faltam " + j.toNext + " respostas válidas para uma pesquisa grátis.", 7000);
     return true;
   }catch(e){ setQueue([...getQueue(), r]); say("Sem ligação. A sua resposta ficou guardada e será enviada quando houver internet.", 7000); return false; }
 }
