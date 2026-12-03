@@ -161,6 +161,8 @@ h1,h2,h3,p,b,small,.pl,.toast,.perk,.navtop,.navbot,.ask,.stat{text-wrap:balance
 .ask .bk{display:inline-block;margin-top:6px;background:var(--brand-soft);color:var(--brand-dark);border-radius:10px;padding:3px 10px;font-size:12px;font-weight:700}
 .ask p{margin:8px auto 0;max-width:260px;font-size:12.5px;line-height:1.45;color:var(--muted)}
 .ask .link{color:var(--muted);margin-top:10px}
+.nome{border:0;border-radius:10px;padding:7px 11px;font-family:inherit;color:var(--ink);text-align:center;white-space:normal;width:max-content;max-width:210px;box-shadow:0 3px 12px rgba(14,31,69,.35)}
+.nome b{display:block;font-size:12.5px}.nome small{display:block;font-size:10.5px;color:var(--muted);margin-top:2px}
 </style>
 </head>
 <body>
@@ -346,7 +348,17 @@ const osm = {
   bounds(){ const b = this.map.getBounds(); return {s:b.getSouth(),w:b.getWest(),n:b.getNorth(),e:b.getEast()}; },
   center(){ const c = this.map.getCenter(); return [c.lat,c.lng]; },
   clear(){ this.layer.clearLayers(); },
-  atm(a,color,fn){ L.marker([a.lat,a.lon],{icon:lIcon(a,color)}).addTo(this.layer).on("click",fn); },
+  atm(a,color,fn){
+    const m = L.marker([a.lat,a.lon],{icon:lIcon(a,color)}).addTo(this.layer);
+    const touch = matchMedia("(hover: none)").matches;   // telemóvel: não há rato
+    m.bindTooltip("<b>" + esc(a.bank) + "</b>" + (touch ? "<small>Toque outra vez para abrir</small>" : ""), {direction:"top", offset:[0,-34], className:"nome", interactive:true});
+    m.on("click", () => {
+      if (!touch || nav || m.pronto) return fn();
+      this.layer.eachLayer(x => { x.pronto = false; x.closeTooltip(); });
+      m.pronto = true; m.openTooltip();   // 1.º toque: nome; 2.º toque: abre
+    });
+    m.on("tooltipclose", () => { m.pronto = false; });
+  },
   me(c){ if (this.m) this.m.setLatLng(c); else this.m = L.marker(c,{icon:meIcon,zIndexOffset:1000}).addTo(this.map); },
   mini(el,a,color){
     if (this.mm) this.mm.remove();
@@ -388,7 +400,7 @@ const google_ = {
   center(){ const c = this.map.getCenter(); return [c.lat(),c.lng()]; },
   clear(){ this.markers.forEach(m => m.setMap(null)); this.markers = []; },
   atm(a,color,fn){
-    const m = new google.maps.Marker({map:this.map,position:{lat:a.lat,lng:a.lon},icon:gIcon(a,color)});
+    const m = new google.maps.Marker({map:this.map,position:{lat:a.lat,lng:a.lon},icon:gIcon(a,color),title:a.bank});
     m.addListener("click", fn); this.markers.push(m);
   },
   me(c){
