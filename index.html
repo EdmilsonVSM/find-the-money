@@ -192,7 +192,7 @@ h1,h2,h3,p,b,small,.pl,.toast,.perk,.navtop,.navbot,.ask,.stat{text-wrap:balance
         <div class="perk" id="perk" style="display:none"></div>
         <div class="row"><b id="count">Caixas Disponíveis</b><span id="taxa"></span></div>
         <div id="cards"></div>
-        <div class="legend" aria-label="Legenda das cores"><span><i style="background:#14805e"></i>Com Dinheiro</span><span><i style="background:#f07c00"></i>Pouco Provável</span><span><i style="background:#b3392f"></i>Sem Dinheiro</span><span><i style="background:#6b7a99"></i>Sem Informação</span><span><i style="background:#6a3fc8"></i>Agência</span></div><p class="credit" id="srcnote"></p>
+        <div class="legend" aria-label="Legenda das cores"><span><i style="background:#14805e"></i>Com Dinheiro</span><span><i style="background:#f07c00"></i>Pouco Provável</span><span><i style="background:#b3392f"></i>Sem Dinheiro</span><span><i style="background:#6b7a99"></i>Sem Informação</span></div><p class="credit" id="srcnote"></p>
       </div>
     </section>
 
@@ -215,12 +215,13 @@ const CONFIG = {
     "https://overpass.kumi.systems/api/interpreter",
     "https://overpass.private.coffee/api/interpreter"
   ],
+  fixes: [{match:/valor.*sede/i, lat:-8.920017, lon:13.174037}],   // corrige a posição de locais mal marcados (por nome)
   atmFile: "atms.json",           // lista de ATMs já descarregada (instantânea). Se não existir, usa a pesquisa ao vivo
   agencyPrice: 0,                 // custo da rota até uma agência (kz). 0 = grátis, porque ainda não há estado de dinheiro para vender
   server: "https://findmoney.edmilsonmanuel369.workers.dev",  // mini servidor (Cloudflare Worker): guarda as respostas e calcula o estado
-  askAfterMin: 2,                 // minutos depois de chegar até perguntar "tem dinheiro?"
+  askAfterMin: 0.3,                 // minutos depois de chegar até perguntar "tem dinheiro?"
   nearM: 50,                      // distância (m) para considerar que está junto de um ATM ou banco
-  nearAskMin: 2,                  // minutos junto ao local (sem rota) até perguntar
+  nearAskMin: 0.3,                  // minutos junto ao local (sem rota) até perguntar
   askAgainMin: 90,                // não volta a perguntar pelo mesmo local antes disto
   freeEvery: 5,                   // 1 pesquisa grátis a cada 5 respostas válidas (quem aplica a regra é o servidor)
   arriveM: 40,                    // distância (m) para considerar que chegou
@@ -312,7 +313,7 @@ const colors = {"t-ok":"#14805e","t-low":"#f07c00","t-no":"#b3392f","t-un":"#6b7
 const AGENCY = ["Agência · pode ter ATM","t-ag"];
 const stOf = a => a.kind === "bank" && !remote[a.id] ? AGENCY : status(a.id);
 const priceOf = a => a.kind === "bank" ? CONFIG.agencyPrice : CONFIG.price;
-function mk(id,lat,lon,bankName,place,hours,kind){ const a = {id, lat, lon, kind:kind||"atm", bank:(bankName||"ATM").trim(), place:place||"", hours:hours||"Não indicado", dist:dist(origin,[lat,lon])}; a.st = stOf(a); return a; }
+function mk(id,lat,lon,bankName,place,hours,kind){ const fx = (CONFIG.fixes||[]).find(f => f.match.test(bankName||"")); if (fx){ lat = fx.lat; lon = fx.lon; } const a = {id, lat, lon, kind:kind||"atm", bank:(bankName||"ATM").trim(), place:place||"", hours:hours||"Não indicado", dist:dist(origin,[lat,lon])}; a.st = stOf(a); return a; }
 
 // =================== MAPA: duas peças trocáveis (Google e OpenStreetMap) ===================
 const OFF = [{featureType:"poi",stylers:[{visibility:"off"}]},{featureType:"transit",stylers:[{visibility:"off"}]}];
@@ -513,9 +514,9 @@ async function overpass(q){
   catch(e){ throw new Error(why.join(" · ")); }
 }
 function fromTags(id,lat,lon,t){
-  const ag = t.amenity === "bank" && t.atm !== "yes";
+  const ag = t.amenity === "bank" && t.atm !== "yes";   // só para escolher o nome; no resto da app toda a agência conta como ATM
   const name = ag ? (t.name || t.operator || t.brand || "Agência") : (t.operator || t.brand || t.name || "Banco não indicado");
-  return mk(id,lat,lon,name, t["addr:street"] || t["addr:full"], t.opening_hours === "24/7" ? "24h" : t.opening_hours, ag ? "bank" : "atm");
+  return mk(id,lat,lon,name, t["addr:street"] || t["addr:full"], t.opening_hours === "24/7" ? "24h" : t.opening_hours, "atm");
 }
 function flat(c,out){ if (typeof c[0] === "number") out.push(c); else c.forEach(x => flat(x,out)); return out; }
 let localAtms;   // undefined = ainda não tentou; null = não existe
@@ -771,7 +772,7 @@ function onPos(p){
   checkNear();
   if (!nav || nav.arrived) return;
   P.view(me);
-  if (dist(me,[nav.a.lat,nav.a.lon]) < CONFIG.arriveM && acc <= 80) return arrive();
+  if (dist(me,[nav.a.lat,nav.a.lon]) < CONFIG.arriveM && acc <= 150) return arrive();
   const since = Date.now() - nav.last;
   const s = nearestSeg(me);
   if (!s){ if (!nav.busy && since > 5000) loadRoute(me); return; }
@@ -855,7 +856,7 @@ function arrive(){
   try{ navigator.vibrate && navigator.vibrate([200,100,200]); }catch(e){}
   schedule(a, me, CONFIG.askAfterMin);   // prova: posição real do GPS à chegada
   $("navins").textContent = "Chegou ao Destino"; $("navsub").textContent = a.bank;
-  $("navbot").innerHTML = '<b>' + (a.kind === "bank" ? "Chegou à agência" : "Chegou ao ATM") + '</b><div style="font-size:12.5px;color:var(--muted);margin-top:2px">Daqui a ' + CONFIG.askAfterMin + ' minutos pergunto se tem dinheiro.</div>' +
+  $("navbot").innerHTML = '<b>' + (a.kind === "bank" ? "Chegou à agência" : "Chegou ao ATM") + '</b><div style="font-size:12.5px;color:var(--muted);margin-top:2px">Daqui a ' + Math.round(CONFIG.askAfterMin * 60) + ' segundos pergunto se tem dinheiro.</div>' +
     '<div class="nbtns"><button class="pri">Fechar</button></div>';
   $("navbot").querySelector("button").onclick = endNav;
 }
@@ -888,7 +889,7 @@ function checkNear(){
   if (document.hidden) near = null;
   if (!P || !me || document.hidden) return;
   loadAround();
-  if ((nav && !nav.arrived) || asking || getPend() || fixAcc > 60){ near = null; return; }
+  if ((nav && !nav.arrived) || asking || getPend() || fixAcc > 150){ near = null; return; }
   if (near && dist(me,[near.a.lat,near.a.lon]) > CONFIG.nearM * 1.4) near = null;
   if (!near){
     const asked = getAsked();
