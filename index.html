@@ -124,8 +124,9 @@ button{font-family:inherit;cursor:pointer}
 .admsheet.on{display:block}
 .admsheet b{display:block;font-size:15px;padding:0 24px}.admsheet .p{display:block;font-size:12px;color:var(--muted);margin-top:3px}
 .admsheet .x{position:absolute;right:8px;top:6px;border:0;background:none;font-size:24px;color:var(--muted);cursor:pointer}
-.admsheet .ab{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:12px}
+.admsheet .ab{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
 .admsheet .ab button{border:1px solid var(--line);background:#fff;border-radius:10px;padding:10px 2px;font:700 12.5px Inter,sans-serif;color:var(--ink);cursor:pointer}
+.ab button.on{color:#fff!important}
 .admsheet .ab button[data-s=ok].on{background:var(--ok);color:#fff;border-color:var(--ok)}
 .admsheet .ab button[data-s=low].on{background:#f07c00;color:#fff;border-color:#f07c00}
 .admsheet .ab button[data-s=no].on{background:var(--no);color:#fff;border-color:var(--no)}
@@ -139,12 +140,13 @@ button{font-family:inherit;cursor:pointer}
 .adm .al{flex:1;overflow:auto;padding:0 12px 14px}
 .adm .ar{background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-top:8px}
 .adm .ar b{display:block;font-size:13.5px}.adm .ar span.p{display:block;font-size:11.5px;color:var(--muted);margin-top:2px}
-.adm .ab{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:8px}
-.adm .ab button{border:1px solid var(--line);background:#fff;border-radius:10px;padding:7px 2px;font:700 11.5px Inter,sans-serif;color:var(--ink);cursor:pointer}
+.adm .ab{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}
+.adm .ab button{border:1px solid var(--line);background:#fff;border-radius:10px;padding:8px 2px;font:700 11.5px Inter,sans-serif;color:var(--ink);cursor:pointer}
 .adm .ab button[data-s=ok].on{background:var(--ok);color:#fff;border-color:var(--ok)}
 .adm .ab button[data-s=low].on{background:#f07c00;color:#fff;border-color:#f07c00}
 .adm .ab button[data-s=no].on{background:var(--no);color:#fff;border-color:var(--no)}
-.adm .ab button[data-s=x]{color:var(--muted)}
+.adm .ab button,.admsheet .ab button{display:grid;place-items:center}
+.ab button[data-s=ok]{color:var(--ok)}.ab button[data-s=low]{color:#f07c00}.ab button[data-s=no]{color:var(--no)}
 .ask{display:none;position:absolute;z-index:700;left:10px;right:10px;bottom:10px;background:#fff;border-radius:18px;padding:14px;box-shadow:0 4px 18px rgba(14,31,69,.45)}
 .ask.on{display:block}
 .ask b{font-size:15px}
@@ -199,7 +201,7 @@ h1,h2,h3,p,b,small,.pl,.toast,.perk,.navtop,.navbot,.ask,.stat{text-wrap:balance
 <div class="phone" id="phone" data-v="list">
   <div class="ask" id="ask" role="dialog" aria-live="polite"></div>
   <div class="adm" id="adm"></div>
-  <div class="admbar" id="admBar"><span>Modo de teste · toque num ATM</span><span><button id="admL">Lista</button><button id="admO">Sair</button></span></div>
+  <div class="admbar" id="admBar"><span>Modo de teste · toque num ATM</span><span><button id="admL">Lista</button><button id="admS">Simular</button><button id="admO">Sair</button></span></div>
   <div class="admsheet" id="admSheet"></div>
   <div class="views">
 
@@ -316,7 +318,7 @@ let loading = true;
 const SKEL = '<div class="skt">A Procurar ATMs na Sua Zona</div><div class="sk"></div><div class="sk"></div><div class="sk"></div>';
 const EMPTY_ICON = '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="12" rx="2.5"/><circle cx="12" cy="12" r="2.6"/><path d="M6.5 9.5v.01M17.5 14.5v.01"/></svg>';
 const emptyBox = (t,p) => '<div class="stat"><div class="rad"><i></i><i></i><span>' + EMPTY_ICON + '</span></div><h3>' + t + '</h3><p>' + p + '</p></div>';
-let adminOn = false;
+let adminOn = false, simT = null;
 let manual = {}; try{ manual = JSON.parse(localStorage.getItem("fm_manual") || "{}") || {}; }catch(e){}   // estados marcados à mão no painel de testes (só neste aparelho)
 let remote = {}, perks = {free:0, toNext:CONFIG.freeEvery}, perksOk = false;
 let statusAt = 0;
@@ -484,7 +486,7 @@ function locate(fresh){
 let watching = null;
 function startWatch(){
   if (watching != null || !navigator.geolocation) return;
-  watching = navigator.geolocation.watchPosition(onPos, e => { if (e.code === 1){ navigator.geolocation.clearWatch(watching); watching = null; } },
+  watching = navigator.geolocation.watchPosition(p => { if (!simT) onPos(p); }, e => { if (e.code === 1){ navigator.geolocation.clearWatch(watching); watching = null; } },
     {enableHighAccuracy:true, maximumAge:3000, timeout:20000});
 }
 $("locate").onclick = async () => {
@@ -640,7 +642,7 @@ function onIdle(){
     if (!P || nav || !started || $("phone").dataset.v !== "list" || P.zoom() < CONFIG.minZoom) return;
     if (busy) return onIdle();
     const b = P.bounds(), c = P.center();
-    if (lastView && lastView.z === P.zoom() && dist(c,lastView.c) < dist(c,[b.n,b.e]) * .35) return;
+    if (lastView && lastView.z === P.zoom() && dist(c,lastView.c) < dist(c,[b.n,b.e]) * .35 && !localAtms) return;   // com a lista local é instantâneo: actualiza sempre, para nada desaparecer
     searchAtms(true);
   }, 900);
 }
@@ -1031,6 +1033,12 @@ start();
 // =================== PAINEL DE TESTES (Alt+Shift+M, ou 5 toques no título): liga o modo de teste no mapa ===================
 // Marca à mão se um local tem dinheiro, sem estar lá. Fica só neste aparelho: não vai para o servidor nem conta para pesquisas grátis.
 const norm = t => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+const ICO = {
+  ok:'<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M7.5 12.5l3 3 6-6.5"/></svg>',
+  low:'<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 7v6M12 16.5v.01"/></svg>',
+  no:'<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M8.5 8.5l7 7M15.5 8.5l-7 7"/></svg>'};
+const ICO_T = {ok:"Tem dinheiro", low:"Pouco provável", no:"Sem dinheiro"};
+const admBtns = m => ["ok","low","no"].map(k => '<button data-s="' + k + '" class="' + (m === k ? "on" : "") + '" title="' + ICO_T[k] + '" aria-label="' + ICO_T[k] + '">' + ICO[k] + '</button>').join("");
 function manualSave(){ try{ localStorage.setItem("fm_manual", JSON.stringify(manual)); }catch(e){} }
 async function admItems(){
   const loc = await loadLocal() || [], map = new Map();
@@ -1045,7 +1053,7 @@ async function admList(){
   $("admN").textContent = Object.keys(manual).length + " marcado(s)";
   box.innerHTML = rows.length ? rows.map(o => { const a = o.a, m = manual[a.id] || "";
     return '<div class="ar" data-id="' + esc(a.id) + '"><b>' + esc(a.bank) + '</b><span class="p">' + esc(a.place || "Morada não indicada") + ' · ' + km(o.d) + '</span><div class="ab">' +
-      ["ok:Tem","low:Pouco","no:Sem"].map(x => { const [k,l] = x.split(":"); return '<button data-s="' + k + '" class="' + (m === k ? "on" : "") + '">' + l + '</button>'; }).join("") + '<button data-s="x">Limpar</button></div></div>'; }).join("")
+      admBtns(m) + '</div></div>'; }).join("")
     : '<p style="text-align:center;color:var(--muted);font-size:13px;margin-top:24px">Nada encontrado.</p>';
 }
 function admOpen(){
@@ -1058,7 +1066,7 @@ function admOpen(){
   $("admClr").onclick = () => { manual = {}; manualSave(); admList(); admRefresh(); };
   $("admList").onclick = e => {
     const b = e.target.closest("button[data-s]"), r = e.target.closest(".ar"); if (!b || !r) return;
-    if (b.dataset.s === "x") delete manual[r.dataset.id]; else manual[r.dataset.id] = b.dataset.s;
+    if (manual[r.dataset.id] === b.dataset.s) delete manual[r.dataset.id]; else manual[r.dataset.id] = b.dataset.s;   // tocar outra vez no mesmo botão limpa
     manualSave(); admList(); admRefresh();
   };
   admList();
@@ -1068,22 +1076,41 @@ function admPanel(){ const el = $("adm"); if (el.classList.toggle("on")) admOpen
 // Modo de teste: toca num ATM do mapa e marca se tem dinheiro
 function admSheet(a){
   const sh = $("admSheet"), m = manual[a.id] || "";
-  sh.innerHTML = '<button class="x" id="admSx" aria-label="Fechar">×</button><b>' + esc(a.bank) + '</b><span class="p">' + esc(a.place || "Morada não indicada") + '</span><div class="ab">' +
-    ["ok:Tem","low:Pouco","no:Sem"].map(x => { const [k,l] = x.split(":"); return '<button data-s="' + k + '" class="' + (m === k ? "on" : "") + '">' + l + '</button>'; }).join("") + '<button data-s="x">Limpar</button></div>';
+  sh.innerHTML = '<button class="x" id="admSx" aria-label="Fechar">×</button><b>' + esc(a.bank) + '</b><span class="p">' + esc(a.place || "Morada não indicada") + '</span><div class="ab">' + admBtns(m) + '</div>';
   sh.classList.add("on");
   $("admSx").onclick = () => sh.classList.remove("on");
   sh.querySelectorAll("button[data-s]").forEach(b => b.onclick = () => {
-    if (b.dataset.s === "x") delete manual[a.id]; else manual[a.id] = b.dataset.s;
+    if (manual[a.id] === b.dataset.s) delete manual[a.id]; else manual[a.id] = b.dataset.s;
     manualSave(); sh.classList.remove("on"); admRefresh();
   });
+}
+
+// Simular caminhada: anda sozinho pela rota (para testar no PC, sem GPS a mexer)
+function simStop(){ if (simT){ clearInterval(simT); simT = null; } const b = $("admS"); if (b) b.textContent = "Simular"; }
+function simToggle(){
+  if (simT) return simStop();
+  if (!nav || nav.arrived || !nav.pts){ say("Primeiro escolha um ATM e toque em Confirmar e Iniciar Rota e depois em Simular.", 5000); return; }
+  let pos = me || nav.pts[0];
+  if (dist(pos,[nav.a.lat,nav.a.lon]) > 400){   // longe demais: começa a ~300 m do destino
+    let acc = 0, i = nav.pts.length - 1; while (i > 0 && acc < 300){ acc += dist(nav.pts[i],nav.pts[i-1]); i--; }
+    pos = nav.pts[i];
+  }
+  $("admS").textContent = "Parar";
+  simT = setInterval(() => {
+    if (!nav || nav.arrived){ simStop(); return; }
+    let k = Math.min(nav.seg, nav.pts.length - 1); while (k < nav.pts.length - 1 && dist(pos,nav.pts[k]) < 1.5) k++;   // já cheguei a este ponto: segue para o próximo
+    const tgt = nav.pts[k] || [nav.a.lat,nav.a.lon], d = dist(pos,tgt), step = 12;
+    if (d > step){ pos = [pos[0] + (tgt[0]-pos[0]) * step / d, pos[1] + (tgt[1]-pos[1]) * step / d]; } else pos = tgt;
+    onPos({coords:{latitude:pos[0], longitude:pos[1], accuracy:10}});
+  }, 1000);
 }
 function admToggle(){
   adminOn = !adminOn;
   $("admBar").classList.toggle("on", adminOn);
-  if (!adminOn){ $("admSheet").classList.remove("on"); $("adm").classList.remove("on"); $("adm").innerHTML = ""; }
+  if (!adminOn){ simStop(); $("admSheet").classList.remove("on"); $("adm").classList.remove("on"); $("adm").innerHTML = ""; }
   say(adminOn ? "Modo de teste ligado: toque num ATM para marcar." : "Modo de teste desligado.", 3500);
 }
-$("admL").onclick = admPanel; $("admO").onclick = admToggle;
+$("admL").onclick = admPanel; $("admS").onclick = simToggle; $("admO").onclick = admToggle;
 document.addEventListener("keydown", e => { if (e.altKey && e.shiftKey && e.code === "KeyM"){ e.preventDefault(); admToggle(); } });
 (() => { let n = 0, t = 0; const h = document.querySelector(".hd h1"); if (h) h.addEventListener("click", () => { const now = Date.now(); n = now - t < 1500 ? n + 1 : 1; t = now; if (n >= 5){ n = 0; admToggle(); } }); })();
 </script>
