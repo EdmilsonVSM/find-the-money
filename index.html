@@ -115,6 +115,24 @@ button{font-family:inherit;cursor:pointer}
 .phone[data-nav] .mapbox{flex:1 1 auto}
 .phone[data-nav] .fab{bottom:auto;top:96px}
 .perk{background:var(--brand-soft);color:var(--brand-dark);border-radius:10px;padding:8px 12px;font-size:12.5px;font-weight:600;margin:0 0 4px}
+.adm{display:none;position:absolute;z-index:900;inset:0;background:var(--bg);flex-direction:column;border-radius:inherit;overflow:hidden}
+.adm.on{display:flex}
+.adm .ah{background:var(--brand);color:#fff;padding:14px 16px 12px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.adm .ah b{font-size:15px}.adm .ah small{display:block;opacity:.8;font-size:11px;margin-top:2px}
+.adm .ah button{background:#fff;color:var(--brand);border:0;border-radius:10px;padding:7px 12px;font:700 12.5px Inter,sans-serif;cursor:pointer}
+.adm .aq{padding:10px 12px 6px}
+.adm .aq input{width:100%;border:1px solid var(--line);border-radius:12px;padding:10px 12px;font:500 14px Inter,sans-serif;background:#fff;color:var(--ink)}
+.adm .am{padding:0 14px 6px;font-size:11.5px;color:var(--muted);display:flex;justify-content:space-between;align-items:center}
+.adm .am button{background:none;border:0;color:var(--no);font:700 11.5px Inter,sans-serif;cursor:pointer;padding:0}
+.adm .al{flex:1;overflow:auto;padding:0 12px 14px}
+.adm .ar{background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-top:8px}
+.adm .ar b{display:block;font-size:13.5px}.adm .ar span.p{display:block;font-size:11.5px;color:var(--muted);margin-top:2px}
+.adm .ab{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:8px}
+.adm .ab button{border:1px solid var(--line);background:#fff;border-radius:10px;padding:7px 2px;font:700 11.5px Inter,sans-serif;color:var(--ink);cursor:pointer}
+.adm .ab button[data-s=ok].on{background:var(--ok);color:#fff;border-color:var(--ok)}
+.adm .ab button[data-s=low].on{background:#f07c00;color:#fff;border-color:#f07c00}
+.adm .ab button[data-s=no].on{background:var(--no);color:#fff;border-color:var(--no)}
+.adm .ab button[data-s=x]{color:var(--muted)}
 .ask{display:none;position:absolute;z-index:700;left:10px;right:10px;bottom:10px;background:#fff;border-radius:18px;padding:14px;box-shadow:0 4px 18px rgba(14,31,69,.45)}
 .ask.on{display:block}
 .ask b{font-size:15px}
@@ -168,6 +186,7 @@ h1,h2,h3,p,b,small,.pl,.toast,.perk,.navtop,.navbot,.ask,.stat{text-wrap:balance
 <body>
 <div class="phone" id="phone" data-v="list">
   <div class="ask" id="ask" role="dialog" aria-live="polite"></div>
+  <div class="adm" id="adm"></div>
   <div class="views">
 
     <section class="view on" id="v-list">
@@ -283,6 +302,7 @@ let loading = true;
 const SKEL = '<div class="skt">A Procurar ATMs na Sua Zona</div><div class="sk"></div><div class="sk"></div><div class="sk"></div>';
 const EMPTY_ICON = '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="12" rx="2.5"/><circle cx="12" cy="12" r="2.6"/><path d="M6.5 9.5v.01M17.5 14.5v.01"/></svg>';
 const emptyBox = (t,p) => '<div class="stat"><div class="rad"><i></i><i></i><span>' + EMPTY_ICON + '</span></div><h3>' + t + '</h3><p>' + p + '</p></div>';
+let manual = {}; try{ manual = JSON.parse(localStorage.getItem("fm_manual") || "{}") || {}; }catch(e){}   // estados marcados à mão no painel de testes (só neste aparelho)
 let remote = {}, perks = {free:0, toNext:CONFIG.freeEvery}, perksOk = false;
 let statusAt = 0;
 async function loadStatus(){
@@ -303,7 +323,7 @@ async function loadPerks(){
   showPerks();
 }
 function status(id){
-  const s = remote[id];
+  const s = manual[id] || remote[id];
   if (s === "ok") return ["Provável ter dinheiro","t-ok"];
   if (s === "low") return ["Pouco provável ter dinheiro","t-low"];
   if (s === "no") return ["Provavelmente sem dinheiro","t-no"];
@@ -992,6 +1012,46 @@ async function start(){
   }
 }
 start();
+
+// =================== PAINEL DE TESTES (Alt+Shift+M, ou 5 toques no título) ===================
+// Marca à mão se um local tem dinheiro, sem estar lá. Fica só neste aparelho: não vai para o servidor nem conta para pesquisas grátis.
+const norm = t => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+function manualSave(){ try{ localStorage.setItem("fm_manual", JSON.stringify(manual)); }catch(e){} }
+async function admItems(){
+  const loc = await loadLocal() || [], map = new Map();
+  loc.forEach(x => { const a = fromTags(x.id,x.lat,x.lon,x.t); map.set(a.id,a); });
+  known.forEach(a => map.set(a.id,a));
+  return [...map.values()];
+}
+async function admList(){
+  const box = $("admList"); if (!box) return;
+  const q = norm($("admQ").value.trim()), c = me || origin;
+  const rows = (await admItems()).map(a => ({a, d:dist(c,[a.lat,a.lon])})).filter(o => !q || norm(o.a.bank + " " + o.a.place).includes(q)).sort((x,y) => x.d - y.d).slice(0,30);
+  $("admN").textContent = Object.keys(manual).length + " marcado(s)";
+  box.innerHTML = rows.length ? rows.map(o => { const a = o.a, m = manual[a.id] || "";
+    return '<div class="ar" data-id="' + esc(a.id) + '"><b>' + esc(a.bank) + '</b><span class="p">' + esc(a.place || "Morada não indicada") + ' · ' + km(o.d) + '</span><div class="ab">' +
+      ["ok:Tem","low:Pouco","no:Sem"].map(x => { const [k,l] = x.split(":"); return '<button data-s="' + k + '" class="' + (m === k ? "on" : "") + '">' + l + '</button>'; }).join("") + '<button data-s="x">Limpar</button></div></div>'; }).join("")
+    : '<p style="text-align:center;color:var(--muted);font-size:13px;margin-top:24px">Nada encontrado.</p>';
+}
+function admOpen(){
+  const el = $("adm");
+  el.innerHTML = '<div class="ah"><div><b>Painel de testes</b><small>Só neste aparelho · não vai para o servidor</small></div><button id="admX">Fechar</button></div>' +
+    '<div class="aq"><input id="admQ" placeholder="Procurar banco ou rua…" autocomplete="off"></div>' +
+    '<div class="am"><span id="admN"></span><button id="admClr">Limpar tudo</button></div><div class="al" id="admList"></div>';
+  $("admX").onclick = admToggle;
+  $("admQ").oninput = admList;
+  $("admClr").onclick = () => { manual = {}; manualSave(); admList(); admRefresh(); };
+  $("admList").onclick = e => {
+    const b = e.target.closest("button[data-s]"), r = e.target.closest(".ar"); if (!b || !r) return;
+    if (b.dataset.s === "x") delete manual[r.dataset.id]; else manual[r.dataset.id] = b.dataset.s;
+    manualSave(); admList(); admRefresh();
+  };
+  admList();
+}
+function admRefresh(){ try{ all.forEach(a => a.st = stOf(a)); if (!nav) renderList(); }catch(e){} }
+function admToggle(){ const el = $("adm"); if (el.classList.toggle("on")) admOpen(); else el.innerHTML = ""; }
+document.addEventListener("keydown", e => { if (e.altKey && e.shiftKey && e.code === "KeyM"){ e.preventDefault(); admToggle(); } });
+(() => { let n = 0, t = 0; const h = document.querySelector(".hd h1"); if (h) h.addEventListener("click", () => { const now = Date.now(); n = now - t < 1500 ? n + 1 : 1; t = now; if (n >= 5){ n = 0; admToggle(); } }); })();
 </script>
 </body>
 </html>
