@@ -229,6 +229,11 @@ h1,h2,h3,p,b,small,.pl,.toast,.perk,.navtop,.navbot,.ask,.stat{text-wrap:balance
 .fq button i{display:block;font-style:normal;font-size:10px;letter-spacing:2px}
 .ok i{animation:nPop .6s var(--n-ease)}@keyframes nPop{from{transform:scale(0) rotate(-90deg)}}
 .avariado{width:100%;margin-top:8px;height:40px;border-radius:20px;border:1.5px solid var(--no);background:var(--no-bg);color:var(--no);font-weight:700;font-size:13px}
+/* rota: tapar o mínimo do mapa */
+.phone[data-nav] .toast{bottom:auto;top:108px;right:66px}
+.phone[data-nav] .navtop{padding:8px 12px}.phone[data-nav] .navtop b{font-size:15px;line-height:1.25}
+.phone[data-nav] .navbot{padding:8px 10px}.phone[data-nav] .navbot b{font-size:13.5px!important}
+.phone[data-nav] .navbot .tag{margin:0}.phone[data-nav] .nbtns{margin-top:6px}.phone[data-nav] .nbtns button{height:34px}
 </style>
 </head>
 <body>
@@ -285,6 +290,7 @@ const CONFIG = {
     "https://overpass.private.coffee/api/interpreter"
   ],
   fixes: [{match:/valor.*sede/i, lat:-8.920017, lon:13.174037}],   // corrige a posição de locais mal marcados (por nome)
+  remover: ["n12216185724","n3626056622","n4392744535"],   // locais que não são ATM (BDA, Standard Bank e Económico, Dolce Vita)
   atmFile: "atms.json",           // lista de ATMs já descarregada (instantânea). Se não existir, usa a pesquisa ao vivo
   agencyPrice: 0,                 // custo da rota até uma agência (kz). 0 = grátis, porque ainda não há estado de dinheiro para vender
   server: "https://findmoney.edmilsonmanuel369.workers.dev",  // mini servidor (Cloudflare Worker): guarda as respostas e calcula o estado
@@ -294,8 +300,8 @@ const CONFIG = {
   askAgainMin: 90,                // não volta a perguntar pelo mesmo local antes disto
   freeEvery: 5,                   // 1 pesquisa grátis a cada 5 respostas válidas (quem aplica a regra é o servidor)
   arriveM: 40,                    // distância (m) para considerar que chegou
-  offRouteM: 30,                  // distância (m) fora da rota para recalcular
-  rerouteSec: 15,                 // enquanto anda, actualiza a rota a cada N segundos
+  offRouteM: 20,                  // distância (m) fora da rota para recalcular
+  rerouteSec: 10,                 // enquanto anda, actualiza a rota a cada N segundos
   router: {                       // rotas OSRM (grátis)
     foot: "https://routing.openstreetmap.de/routed-foot/route/v1/driving/",
     car: "https://routing.openstreetmap.de/routed-car/route/v1/driving/",
@@ -450,7 +456,7 @@ const osm = {
   refresh(){ this.map.invalidateSize(); },
   route(pts){ if (this.rl) this.rl.setLatLngs(pts); else this.rl = L.polyline(pts,{color:"#1b4fd8",weight:6,opacity:.85}).addTo(this.map); },
   clearRoute(){ if (this.rl){ this.rl.remove(); this.rl = null; } },
-  fit(pts){ this.map.fitBounds(pts,{padding:[70,70]}); }
+  fit(pts){ this.map.fitBounds(pts,{paddingTopLeft:[40,110],paddingBottomRight:[40,130]}); }
 };
 
 function loadGoogle(){
@@ -532,7 +538,7 @@ function startWatch(){
     {enableHighAccuracy:true, maximumAge:3000, timeout:20000});
 }
 $("locate").onclick = async () => {
-  if (nav){ if (me) P.view(me,17); return; }
+  if (nav){ if (me){ P.view(me,17); if (!nav.busy && !nav.arrived) loadRoute(me); } return; }
   const p = await locate(true);
   if (p){ startWatch(); P.view(p,16); searchAtms(); }
   else say("Não foi possível obter a localização. Ative a localização ou procure um local.", 9000);
@@ -631,7 +637,7 @@ async function osmAtms(){
 const known = new Map();   // todos os locais já carregados (para saber se está junto de algum)
 function dedupe(list){
   const seen = {};
-  return list.filter(a => { const k = a.kind + a.bank + a.lat.toFixed(4) + a.lon.toFixed(4); if (seen[k]) return false; seen[k] = 1; known.set(a.id, a); return true; });
+  return list.filter(a => { if (CONFIG.remover.includes(a.id)) return false; const k = a.kind + a.bank + a.lat.toFixed(4) + a.lon.toFixed(4); if (seen[k]) return false; seen[k] = 1; known.set(a.id, a); return true; });
 }
 let lastView = null, autoT = null, started = false;
 // A lista do ficheiro aparece logo; depois junta o que há de novo no OpenStreetMap
@@ -787,12 +793,12 @@ function ins(st){
 }
 async function fetchRoute(f,t,mode){
   const bases = mode === "car" ? [CONFIG.router.car, CONFIG.router.carBackup] : [CONFIG.router.foot];
-  const path = f[1] + "," + f[0] + ";" + t[1] + "," + t[0] + "?overview=full&geometries=geojson&steps=true";
+  const path = f[1] + "," + f[0] + ";" + t[1] + "," + t[0] + "?overview=full&geometries=geojson&steps=true&alternatives=3&continue_straight=false";
   for (const b of bases){
     try{
       const c = new AbortController(), id = setTimeout(() => c.abort(), 9000);
       const r = await fetch(b + path,{signal:c.signal}); clearTimeout(id);
-      const j = await r.json(); if (j.routes && j.routes[0]) return j.routes[0];
+      const j = await r.json(); if (j.routes && j.routes[0]) return j.routes.sort((x,y) => x.distance - y.distance)[0];
     }catch(e){}
   }
   throw new Error("route");
@@ -855,12 +861,12 @@ function onPos(p){
   const since = Date.now() - nav.last;
   const s = nearestSeg(me);
   if (!s){ if (!nav.busy && since > 5000) loadRoute(me); return; }
-  const off = s.d > Math.max(CONFIG.offRouteM, Math.min(acc,60));
+  const off = s.d > Math.max(CONFIG.offRouteM, Math.min(acc,35));
   nav.off = off ? nav.off + 1 : 0;
   if (off){
     P.route([me, ...nav.pts.slice(s.i)]); nav.seg = s.i;
     // 2 leituras seguidas fora da rota = outra entrada ou desvio
-    if (nav.off >= 2 && !nav.busy && since > 4000){ $("navins").textContent = "A recalcular…"; loadRoute(me); }
+    if ((nav.off >= 2 || s.d > 50) && !nav.busy && since > 4000){ $("navins").textContent = "A recalcular…"; loadRoute(me); }
     return;
   }
   drawRoute(me, s); showStep(me);
