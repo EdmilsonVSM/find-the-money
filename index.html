@@ -195,6 +195,40 @@ h1,h2,h3,p,b,small,.pl,.toast,.perk,.navtop,.navbot,.ask,.stat{text-wrap:balance
 .ask .link{color:var(--muted);margin-top:10px}
 .nome{border:0;border-radius:10px;padding:7px 11px;font-family:inherit;color:var(--ink);text-align:center;white-space:normal;width:max-content;max-width:210px;box-shadow:0 3px 12px rgba(14,31,69,.35)}
 .nome b{display:block;font-size:12.5px}.nome small{display:block;font-size:10.5px;color:var(--muted);margin-top:2px}
+/* Fila no ATM */
+.fq{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.fq button{height:42px;border-radius:21px;border:1.5px solid var(--brand);background:#fff;color:var(--brand);font-weight:700;font-size:13px;white-space:nowrap;padding:0 6px}
+.fila{display:inline-block;border-radius:8px;padding:4px 9px;font-size:11.5px;font-weight:600;margin:0 4px 4px;background:var(--brand-soft);color:var(--brand-dark)}
+.fila.f0{background:var(--ok-bg);color:var(--ok)}.fila.f2{background:var(--low-bg);color:var(--low)}.fila.f3{background:var(--no-bg);color:var(--no)}
+
+/* ===== Padrão único de notificações ===== */
+:root{--n-r:18px;--n-sh:0 10px 28px rgba(14,31,69,.24),0 2px 6px rgba(14,31,69,.12);--n-ease:cubic-bezier(.2,1.3,.4,1)}
+.toast,.ask,.admsheet,.navtop,.navbot,.perk{border-radius:var(--n-r)}
+.toast,.ask,.admsheet,.navtop,.navbot{box-shadow:var(--n-sh);animation:nIn .45s var(--n-ease)}
+.navtop{animation-name:nDown;background:linear-gradient(135deg,var(--brand),var(--brand-dark))}
+@keyframes nIn{from{transform:translateY(26px) scale(.96);opacity:0}}
+@keyframes nDown{from{transform:translateY(-26px) scale(.96);opacity:0}}
+.toast{background:#fff;color:var(--ink);border:1px solid var(--line);padding:13px 14px 15px 48px;font-weight:600;overflow:hidden}
+.toast::before{content:"i";position:absolute;left:13px;top:50%;width:24px;height:24px;margin-top:-13px;border-radius:50%;background:var(--brand-soft);color:var(--brand);display:grid;place-items:center;font-weight:800}
+.toast::after{content:"";position:absolute;left:0;bottom:0;height:3px;width:100%;background:var(--brand);transform-origin:left;animation:nTime var(--t,6s) linear forwards}
+@keyframes nTime{to{transform:scaleX(0)}}
+.ask .ic{animation:nRing 1.8s ease-out 3}
+@keyframes nRing{0%{box-shadow:0 0 0 0 rgba(27,79,216,.35)}100%{box-shadow:0 0 0 14px rgba(27,79,216,0)}}
+.ask button,.nbtns button,.btn,.chip{transition:transform .12s}
+.ask button:active,.nbtns button:active,.btn:active,.chip:active,.card:active{transform:scale(.96)}
+/* estado reconhecível pelo símbolo, além da cor */
+.t-ok::before{content:"✓ "}.t-low::before{content:"! "}.t-no::before{content:"✕ "}.t-un::before{content:"? "}
+/* ícones e movimento */
+.cic{width:46px;height:46px;border-radius:15px;display:grid;place-items:center;color:#fff;box-shadow:0 6px 14px rgba(14,31,69,.2)}
+.cic svg{width:24px;height:24px}
+.cards-in .card{animation:nIn .45s var(--n-ease) backwards}
+.cards-in .card:nth-child(2){animation-delay:.06s}.cards-in .card:nth-child(3){animation-delay:.12s}.cards-in .card:nth-child(4){animation-delay:.18s}
+.card{transition:transform .15s,box-shadow .15s}.card:hover{transform:translateY(-2px);box-shadow:var(--n-sh)}
+.t-mv{background:#fdf0cc;color:#7a5300}.t-mv::before{content:"● "}
+.fq button{height:60px;border-radius:16px;line-height:1.3}
+.fq button i{display:block;font-style:normal;font-size:10px;letter-spacing:2px}
+.ok i{animation:nPop .6s var(--n-ease)}@keyframes nPop{from{transform:scale(0) rotate(-90deg)}}
+.avariado{width:100%;margin-top:8px;height:40px;border-radius:20px;border:1.5px solid var(--no);background:var(--no-bg);color:var(--no);font-weight:700;font-size:13px}
 </style>
 </head>
 <body>
@@ -227,7 +261,7 @@ h1,h2,h3,p,b,small,.pl,.toast,.perk,.navtop,.navbot,.ask,.stat{text-wrap:balance
         <div class="perk" id="perk" style="display:none"></div>
         <div class="row"><b id="count">Caixas Disponíveis</b><span id="taxa"></span></div>
         <div id="cards"></div>
-        <div class="legend" aria-label="Legenda das cores"><span><i style="background:#14805e"></i>Com Dinheiro</span><span><i style="background:#f07c00"></i>Pouco Provável</span><span><i style="background:#b3392f"></i>Sem Dinheiro</span><span><i style="background:#6b7a99"></i>Sem Informação</span></div><p class="credit" id="srcnote"></p>
+        <div class="legend" aria-label="Legenda das cores"><span><i style="background:#14805e"></i>Com Dinheiro</span><span><i style="background:#f07c00"></i>Pouco Provável</span><span><i style="background:#f5b400"></i>Mais Movimento</span><span><i style="background:#b3392f"></i>Sem Dinheiro</span><span><i style="background:#6b7a99"></i>Sem Informação</span></div><p class="credit" id="srcnote"></p>
       </div>
     </section>
 
@@ -320,11 +354,12 @@ const EMPTY_ICON = '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" 
 const emptyBox = (t,p) => '<div class="stat"><div class="rad"><i></i><i></i><span>' + EMPTY_ICON + '</span></div><h3>' + t + '</h3><p>' + p + '</p></div>';
 let adminOn = false, simT = null;
 let manual = {}; try{ manual = JSON.parse(localStorage.getItem("fm_manual") || "{}") || {}; }catch(e){}   // estados marcados à mão no painel de testes (só neste aparelho)
+let fila = {}, filaAt = 0;   // fila por ATM, vinda do servidor (junto com o estado)
 let remote = {}, perks = {free:0, toNext:CONFIG.freeEvery}, perksOk = false;
 let statusAt = 0;
 async function loadStatus(){
-  try{ const j = await api("/status"); if (!j.status) throw new Error(j.error || "sem estado"); remote = j.status; statusAt = Date.now(); }
-  catch(e){ console.warn("Servidor (estado):", e); if (Date.now() - statusAt > 15 * 60000) remote = {}; }   // sem notícias há 15 min: tudo cinza
+  try{ const j = await api("/status"); if (!j.status) throw new Error(j.error || "sem estado"); remote = j.status; fila = j.fila || {}; filaAt = Date.now(); statusAt = Date.now(); }
+  catch(e){ console.warn("Servidor (estado):", e); if (Date.now() - statusAt > 15 * 60000){ remote = {}; fila = {}; } }   // sem notícias há 15 min: tudo cinza
 }
 function showPerks(){
   const e = $("perk"); if (!e) return;
@@ -346,9 +381,16 @@ function status(id){
   if (s === "no") return ["Provavelmente sem dinheiro","t-no"];
   return ["Sem informação","t-un"];
 }
+const FILA_TXT = ["Sem fila","Até 3 pessoas","4–8 pessoas","Fila grande (8+)"];
+function filaTag(a){   // etiqueta "Fila: ... · há N min"; vazia se não houver leitura recente (15 min)
+  const f = fila[a.id]; if (!f || !(f.level >= 0 && f.level <= 3)) return "";
+  const min = Math.floor(((f.age || 0) * 1000 + Date.now() - filaAt) / 60000);
+  if (min >= 15) return "";
+  return '<span class="fila f' + f.level + '">Fila: ' + FILA_TXT[f.level] + ' · ' + (min < 1 ? "agora" : "há " + min + " min") + '</span>';
+}
 const colors = {"t-ok":"#14805e","t-low":"#f07c00","t-no":"#b3392f","t-un":"#6b7a99","t-ag":"#6a3fc8"};
 const AGENCY = ["Agência · pode ter ATM","t-ag"];
-const stOf = a => a.kind === "bank" && !remote[a.id] ? AGENCY : status(a.id);
+const stOf = a => a.kind === "bank" && !remote[a.id] ? (!aberta() ? ["Agência fechada","t-un"] : cheio(a) ? ["Agência com movimento","t-mv"] : AGENCY) : status(a.id);
 const priceOf = a => a.kind === "bank" ? CONFIG.agencyPrice : CONFIG.price;
 function mk(id,lat,lon,bankName,place,hours,kind){ const fx = (CONFIG.fixes||[]).find(f => f.match.test(bankName||"")); if (fx){ lat = fx.lat; lon = fx.lon; } const a = {id, lat, lon, kind:kind||"atm", bank:(bankName||"ATM").trim(), place:place||"", hours:hours||"Não indicado", dist:dist(origin,[lat,lon])}; a.st = stOf(a); return a; }
 
@@ -464,10 +506,10 @@ window.gm_authFailure = async () => {
   const c = P.center();
   $("map").innerHTML = ""; $("map").className = ""; $("map").removeAttribute("style");
   P = osm; await P.init($("map"),c,15,onMove);
-  $("srcnote").textContent = "Dados dos ATMs: OpenStreetMap.";
+  $("srcnote").textContent = "© OpenStreetMap";
   if (me) P.me(me);
   renderList();
-  say("O Google recusou a chave (confirme restrições e APIs). A usar OpenStreetMap.", 9000);
+  say("O mapa mudou para o modo alternativo.", 9000);
 };
 
 // =================== LOCALIZAÇÃO ===================
@@ -493,7 +535,7 @@ $("locate").onclick = async () => {
   if (nav){ if (me) P.view(me,17); return; }
   const p = await locate(true);
   if (p){ startWatch(); P.view(p,16); searchAtms(); }
-  else say("Não foi possível obter a localização. Permita-a nas definições do Chrome ou procure um local na caixa de cima. Se abriu o link dentro do WhatsApp, abra no Chrome.", 9000);
+  else say("Não foi possível obter a localização. Ative a localização ou procure um local.", 9000);
 };
 
 // =================== PROCURAR UM LOCAL ===================
@@ -630,9 +672,9 @@ async function searchAtms(auto){
     addLive();
     if (!auto || !all.some(a => a.bank === bank)) bank = ["ATMs","Agências"].includes(bank) && auto ? bank : "Todos";
     renderList();
-    if (!all.length && !nav) say("Nenhum ATM registado nesta zona do mapa. Mova o mapa ou afaste um pouco o zoom.");
+    if (!all.length && !nav) say("Nenhum ATM nesta zona. Mova o mapa ou afaste um pouco o zoom.");
   }catch(e){
-    console.warn(e); lastView = null; loading = false; renderList(); say("Não foi possível carregar os ATMs (" + (e.message || "sem ligação") + "). Mova o mapa para tentar outra vez.", 8000);
+    console.warn(e); lastView = null; loading = false; renderList(); say("Sem ligação. Mova o mapa para tentar outra vez.", 8000);
   }finally{ loading = false; busy = false; }
 }
 // Quando o mapa pára numa zona nova, os ATMs carregam sozinhos
@@ -674,7 +716,7 @@ async function nearest(){
   const b = $("go"); b.disabled = true; b.classList.add("loading"); $("golbl").textContent = "A Procurar…";
   try{
     const p = await locate(true);
-    if (!p) return say("Precisamos da sua localização para achar o ATM mais próximo. Permita-a nas definições do Chrome.", 8000);
+    if (!p) return say("Precisamos da sua localização para achar o ATM mais próximo. Ative a localização.", 8000);
     startWatch();
     const stP = loadStatus();
     const list = await placesAround(p, 5000); await stP;
@@ -682,7 +724,7 @@ async function nearest(){
     const atms = list.filter(a => a.kind !== "bank");
     // primeiro um ATM que não esteja marcado "sem dinheiro"; sem ATMs, a agência mais próxima
     const a = atms.find(x => x.st[1] !== "t-no") || atms[0] || list[0];
-    if (!a) return say("Não há ATMs nem agências registados a menos de 5 km de si.", 8000);
+    if (!a) return say("Não há ATMs nem agências a menos de 5 km.", 8000);
     if (!all.some(x => x.id === a.id)){ all.push(a); all.sort((x,y) => x.dist - y.dist); bank = "Todos"; renderList(); }
     P.view(p,16); openDetail(a);
   }catch(e){ console.warn(e); say("Não foi possível procurar agora. Verifique a ligação e tente outra vez.", 8000); }
@@ -702,8 +744,8 @@ function renderList(){
   $("count").textContent = searched ? list.filter(a => a.kind !== "bank").length + " ATMs · " + list.filter(a => a.kind === "bank").length + " agências" : "Caixas Disponíveis";
   $("cards").innerHTML = loading ? SKEL : list.length ? list.slice(0,40).map(a =>
     '<button class="card" data-id="' + esc(a.id) + '"><span><b>' + esc(a.bank) + '</b><span class="pl">' + esc(a.place || "Morada não indicada") + '</span>' +
-    '<span class="tag ' + a.st[1] + '">' + a.st[0] + '</span><span class="dd">' + km(a.dist) + '</span></span>' +
-    '<span class="px">' + (priceOf(a) ? fmt(priceOf(a)) + '<small>Custo de Débito</small>' : 'Grátis<small>Só a Rota</small>') + '</span></button>').join("")
+    '<span class="tag ' + a.st[1] + '">' + a.st[0] + '</span>' + filaTag(a) + '<span class="dd">' + km(a.dist) + '</span></span>' +
+    '<span class="px">' + (priceOf(a) ? fmt(priceOf(a)) + '<small>por rota</small>' : 'Grátis<small>só a rota</small>') + '</span></button>').join("")
     : (searched ? emptyBox("Nenhum ATM Encontrado", "Mova o mapa ou afaste um pouco o zoom.") : emptyBox("Encontre Dinheiro Perto de Si", "Mova o mapa até à sua zona ou toque em ATM Mais Próximo."));
   $("cards").querySelectorAll(".card").forEach(c => c.onclick = () => openDetail(all.find(a => a.id === c.dataset.id)));
   if (!nav) { P.clear(); list.forEach(a => P.atm(a, colors[a.st[1]], () => adminOn ? admSheet(a) : openDetail(a))); }
@@ -713,11 +755,11 @@ function openDetail(a){
   cur = a; show("detail");
   $("v-detail").innerHTML =
     '<div class="hero"><div id="map2" style="position:absolute;inset:0"></div><button class="back" id="back" aria-label="Voltar à lista"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button></div>' +
-    '<div class="sheet"><span class="tag ' + a.st[1] + '">' + esc(a.st[0]) + '</span>' +
+    '<div class="sheet"><span class="tag ' + a.st[1] + '">' + esc(a.st[0]) + '</span>' + filaTag(a) +
     '<h2>' + esc(a.bank) + '</h2><div class="pl">' + esc(a.place || "Morada não indicada") + '</div>' +
     '<div class="facts"><div><small>Distância</small>' + km(a.dist) + '</div><div><small>Horário</small>' + esc(a.hours) + '</div><div><small>Moeda</small>AOA</div></div>' +
-    '<small style="display:block;color:var(--muted);font-size:12px">Custo da Pesquisa</small>' +
-    '<div class="cost"><b>' + (!priceOf(a) || (a.kind !== "bank" && perks.free > 0) ? 'Grátis' : fmt(priceOf(a))) + '</b><small>' + (!priceOf(a) ? 'Agência: só a rota' : a.kind !== "bank" && perks.free > 0 ? 'Usa 1 das suas ' + perks.free + ' pesquisas grátis' : 'Débito directo') + '</small></div>' +
+    '<small style="display:block;color:var(--muted);font-size:12px">Preço da rota</small>' +
+    '<div class="cost"><b>' + (!priceOf(a) || (a.kind !== "bank" && perks.free > 0) ? 'Grátis' : fmt(priceOf(a))) + '</b><small>' + (!priceOf(a) ? 'Rota até à agência' : a.kind !== "bank" && perks.free > 0 ? 'Usa 1 das suas ' + perks.free + ' rotas grátis' : 'Sai do seu saldo') + '</small></div>' +
     '<p class="err" id="err" hidden></p><button class="btn" id="conf">Confirmar e Iniciar Rota</button></div>';
   $("back").onclick = () => show("list");
   $("conf").onclick = confirmar;
@@ -835,7 +877,7 @@ async function startNav(a){
   saveRoute(); navUI(); keepAwake(); startWatch();
   if ("Notification" in window && Notification.permission === "default"){ try{ Notification.requestPermission(); }catch(e){} }
   await loadRoute(me || P.center());
-  if (!me) say("Sem localização do telemóvel: a rota parte do centro do mapa.", 8000);
+  if (!me) say("Sem localização: a rota começa no centro do mapa.", 8000);
 }
 function endNav(){
   nav = null; saveRoute(); releaseWake(); delete $("phone").dataset.nav; P.clearRoute(); renderList();
@@ -862,7 +904,7 @@ async function accepted(j){
   await loadStatus(); renderList();
 }
 async function sendReport(a, has, pos, at){
-  if (!pos){ say("Sem localização do telemóvel: a resposta não pode ser validada, por isso não conta.", 7000); return false; }
+  if (!pos){ say("Ative a localização para enviar a resposta.", 7000); return false; }
   const r = {id:a.id, answer:has ? 1 : 0, la:pos[0], lo:pos[1], lat:a.lat, lon:a.lon, at:at || Date.now()};
   try{
     const j = await postReport(r);
@@ -959,8 +1001,38 @@ function showAsk(p){
   $("ask").querySelectorAll("button").forEach(b => b.onclick = async () => {
     const r = b.dataset.r; setPend(null); closeAsk();
     if (r === "x") return;
-    await sendReport({id:p.id, lat:p.lat, lon:p.lon}, r === "1", [p.la, p.lo], p.at);   // posição e hora da visita
+    const sent = sendReport({id:p.id, lat:p.lat, lon:p.lon}, r === "1", [p.la, p.lo], p.at);   // posição e hora da visita
+    await askFila(p);   // 2.ª pergunta, 1 toque: como está a fila
+    await sent;
   });
+}
+// ---- Fila: 1 toque a seguir à resposta do dinheiro ----
+function askFila(p){
+  return new Promise(res => {
+    asking = true;
+    const el = $("ask"), tok = String(Date.now());
+    el.dataset.t = tok;
+    el.innerHTML = '<div class="ic">' + ASK_ICON + '</div><b>Como está a fila?</b><div class="bk">' + esc(p.bank) + '</div><p>Ajude quem vem a seguir.</p>' +
+      '<div class="fq">' + FILA_TXT.map((t,i) => '<button data-l="' + i + '"><i>' + "●".repeat(i+1) + '</i>' + esc(t) + '</button>').join("") + '</div><button class="link" data-l="x">Saltar</button>';
+    el.classList.add("on");
+    el.querySelectorAll("button").forEach(b => b.onclick = async () => {
+      const l = b.dataset.l; delete el.dataset.t; closeAsk(); res();
+      if (l !== "x") await sendFila(p, +l);
+    });
+    setTimeout(() => { if (el.dataset.t === tok && el.classList.contains("on")){ delete el.dataset.t; closeAsk(); res(); } }, 45000);   // sem resposta em 45 s: fecha
+  });
+}
+async function sendFila(p, level){
+  try{
+    const j = await api("/fila", {user_id:userId(), atm_id:p.id, level, lat:p.la, lon:p.lo, atm_lat:p.lat, atm_lon:p.lon, age_ms:0});
+    if (!j.ok){
+      if (!j.reason) say("Não foi possível enviar a fila.", 5000);
+      else if (j.reason !== "longe do ATM") say(j.reason.charAt(0).toUpperCase() + j.reason.slice(1) + ".", 5000);   // "longe do ATM" já foi explicado na resposta do dinheiro
+      return;
+    }
+    await loadStatus(); renderList();
+    say("Obrigado! A fila ficou registada.", 4000);
+  }catch(e){ say("Sem ligação: a fila não foi enviada.", 5000); }
 }
 function checkPend(){
   const p = getPend(); if (!p || (nav && !nav.arrived) || asking || Date.now() < p.due) return;
@@ -986,9 +1058,9 @@ async function confirmar(){
 // As cores mudam com o tempo: com o app aberto, pede o estado ao servidor a cada minuto
 async function refreshStatus(){
   if (document.hidden || nav || loading || $("phone").dataset.v !== "list") return;
-  const before = JSON.stringify(remote);
+  const key = () => JSON.stringify([remote, Object.keys(fila).map(k => k + ":" + filaTag({id:k}))]); const before = key();
   await loadStatus();
-  if (JSON.stringify(remote) !== before && !nav) renderList();
+  if (key() !== before && !nav) renderList();
 }
 setInterval(refreshStatus, 60000);
 document.addEventListener("visibilitychange", refreshStatus);
@@ -996,7 +1068,7 @@ document.addEventListener("visibilitychange", refreshStatus);
 // =================== ARRANQUE ===================
 async function start(){
   renderBal();
-  const c = CONFIG.fallback; let note = "Dados dos ATMs: OpenStreetMap.";
+  const c = CONFIG.fallback; let note = "© OpenStreetMap";
   if (CONFIG.googleKey){
     try{ await google_.init($("map"),c,15,onMove); P = google_; note = "Mapa e ATMs: Google Maps."; }
     catch(e){ console.warn("Google Maps não carregou:", e); $("map").innerHTML = ""; $("map").className = ""; $("map").removeAttribute("style"); }
@@ -1113,6 +1185,105 @@ function admToggle(){
 $("admL").onclick = admPanel; $("admS").onclick = simToggle; $("admO").onclick = admToggle;
 document.addEventListener("keydown", e => { if (e.altKey && e.shiftKey && e.code === "KeyM"){ e.preventDefault(); admToggle(); } });
 (() => { let n = 0, t = 0; const h = document.querySelector(".hd h1"); if (h) h.addEventListener("click", () => { const now = Date.now(); n = now - t < 1500 ? n + 1 : 1; t = now; if (n >= 5){ n = 0; admToggle(); } }); })();
+</script>
+<script>
+/* Movimento esperado (só muda cores e marcas, sem avisos) */
+const SALARIO = {de:22, ate:5};          // época de salários
+const BANCO = {abre:8, fecha:15};        // horário assumido das agências, dias úteis
+const FERIADOS = ["01-01","02-04","03-08","03-23","04-04","05-01","09-17","11-02","11-11","12-25"];
+const MOVEIS = ["2027-02-09","2027-03-26"];   // Carnaval e Sexta-Feira Santa
+const p2 = n => String(n).padStart(2,"0");
+const feriado = d => FERIADOS.includes(p2(d.getMonth()+1) + "-" + p2(d.getDate())) || MOVEIS.includes(d.getFullYear() + "-" + p2(d.getMonth()+1) + "-" + p2(d.getDate()));
+function cheio(a){
+  if (filaTag(a)) return fila[a.id].level >= 2;   // relato real vale mais que a estimativa
+  const d = new Date(), h = d.getHours(), amanha = new Date(d.getTime() + 864e5);
+  return (d.getDate() >= SALARIO.de || d.getDate() <= SALARIO.ate) + (d.getDay() === 5 || feriado(amanha)) + ((h >= 12 && h < 14) || (h >= 16 && h < 19)) >= 2;
+}
+function aberta(){ const d = new Date(), w = d.getDay(), h = d.getHours(); return w > 0 && w < 6 && !feriado(d) && h >= BANCO.abre && h < BANCO.fecha; }
+const ponto = s => s.replace("</svg>", '<circle cx="80%" cy="7" r="5" fill="#f5b400" stroke="#fff" stroke-width="2"><animate attributeName="r" values="4;6;4" dur="1.4s" repeatCount="indefinite"/></circle></svg>');
+const glifoBase = glyph;
+glyph = function(a,c){ const g = glifoBase(a,c); if (a.kind === "bank") g.s = g.s.replace(/#6a3fc8/gi, c); if (cheio(a) && (a.kind !== "bank" || aberta())) g.s = ponto(g.s); return g; };
+colors["t-mv"] = "#c98a00";
+const I_ATM = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="10" rx="2"/><circle cx="12" cy="9" r="2"/><path d="M8 14v6h8v-6"/></svg>';
+const I_BANCO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10l9-6 9 6M5 10v8M10 10v8M14 10v8M19 10v8M3 20h18"/></svg>';
+let entrou = false;
+const listaBase = renderList;
+renderList = function(){
+  listaBase();
+  document.querySelectorAll("#cards .card").forEach(c => { const a = all.find(x => x.id === c.dataset.id); if (a) c.insertAdjacentHTML("afterbegin", '<span class="cic" style="background:' + colors[a.st[1]] + '">' + (a.kind === "bank" ? I_BANCO : I_ATM) + '</span>'); });
+  if (!entrou && document.querySelector("#cards .card")){ entrou = true; $("cards").classList.add("cards-in"); setTimeout(() => $("cards").classList.remove("cards-in"), 900); }
+};
+const avisoBase = say; say = function(msg, ms){ const t = $("toast"); t.style.display = "none"; void t.offsetWidth; t.style.setProperty("--t", (ms || 6000) + "ms"); avisoBase(msg, ms); };
+</script>
+<script>
+/* Recolha extra: desligada por defeito. Para ligar, mude false para true (depois do Worker) */
+const EXTRAS = {espera:false, caminho:false, historico:false, avaria:false};
+let extra = {caminho:{}, avaria:{}, hist:{}};
+const apiBase = api;
+api = async function(path, body){
+  const j = await apiBase(path, body);
+  if (path === "/status" && j.status) extra = {caminho:j.caminho || {}, avaria:j.avaria || {}, hist:j.hist || {}};
+  return j;
+};
+const fora = a => EXTRAS.avaria && extra.avaria[a.id];
+const statusBase = status;
+status = function(id){ return EXTRAS.avaria && extra.avaria[id] ? ["Fora de serviço","t-no"] : statusBase(id); };
+const filaBase = filaTag;
+filaTag = function(a){
+  let h = filaBase(a);
+  const n = EXTRAS.caminho && extra.caminho[a.id], p = EXTRAS.historico ? extra.hist[a.id] : undefined;
+  if (n) h += '<span class="fila">' + n + (n > 1 ? ' pessoas' : ' pessoa') + ' a caminho</span>';
+  if (p >= 70) h += '<span class="fila f0">Costuma ter dinheiro a esta hora</span>';
+  else if (p <= 30) h += '<span class="fila f3">Costuma faltar a esta hora</span>';
+  return h;
+};
+// filaTag agora junta várias etiquetas: o movimento olha só para a fila real
+const cheioBase = cheio;
+cheio = function(a){ return !fora(a) && (EXTRAS.caminho && extra.caminho[a.id] >= 3 || (filaBase(a) ? fila[a.id].level >= 2 : cheioBase({id:""}))); };
+
+// pessoas a caminho
+const navIni = startNav, navFim = endNav;
+startNav = function(a){ if (EXTRAS.caminho) api("/caminho", {user_id:userId(), atm_id:a.id}).catch(()=>{}); return navIni(a); };
+endNav = function(){ if (EXTRAS.caminho) api("/caminho", {user_id:userId(), off:true}).catch(()=>{}); return navFim(); };
+
+// botão "Fora de serviço" na pergunta do dinheiro
+const perguntaBase = showAsk;
+showAsk = function(p){
+  perguntaBase(p);
+  if (!EXTRAS.avaria) return;
+  const b = document.createElement("button"); b.className = "avariado"; b.textContent = "⚠ Fora de serviço";
+  $("ask").querySelector(".nbtns").after(b);
+  b.onclick = async () => {
+    setPend(null); closeAsk();
+    try{
+      const j = await api("/avaria", {user_id:userId(), atm_id:p.id, lat:p.la, lon:p.lo, atm_lat:p.lat, atm_lon:p.lon, age_ms:Math.max(0, Date.now() - p.at)});
+      if (!j.ok) throw 0;
+      await loadStatus(); renderList(); say("Obrigado! Ficou registado.", 4000);
+    }catch(e){ say("Não foi possível enviar.", 5000); }
+  };
+};
+
+// tempo de espera junto ao ATM (só com o app aberto)
+const tocou = {};
+const filaEnvio = sendFila;
+sendFila = function(p, level){ tocou[p.id] = Date.now(); return filaEnvio(p, level); };
+if (EXTRAS.espera && navigator.geolocation){
+  let v = null;   // visita em curso
+  $("srcnote").insertAdjacentHTML("beforebegin", '<p class="note">O tempo que fica junto a um ATM, sem o seu nome, ajuda a calcular a fila.</p>');
+  navigator.geolocation.watchPosition(g => {
+    const pos = [g.coords.latitude, g.coords.longitude], t = Date.now();
+    if (g.coords.accuracy > 50) return;
+    if (v && t - v.visto > 180000) v = null;   // GPS parado: não inventar tempo
+    if (v){
+      if (dist(pos, [v.a.lat, v.a.lon]) <= 60){ v.visto = t; v.pos = pos; return; }
+      const min = (v.visto - v.ini) / 60000, a = v.a, la = v.pos; v = null;
+      if (min >= .75 && min <= 45 && !(t - tocou[a.id] < 1800000))
+        api("/fila", {user_id:userId(), atm_id:a.id, level:min < 1.5 ? 0 : min < 5 ? 1 : min < 12 ? 2 : 3, lat:la[0], lon:la[1], atm_lat:a.lat, atm_lon:a.lon, age_ms:0}).catch(()=>{});
+    }
+    const a = all.find(x => x.kind !== "bank" && dist(pos, [x.lat, x.lon]) <= 30);
+    if (a) v = {a, pos, ini:t, visto:t};
+  }, () => {}, {enableHighAccuracy:true, maximumAge:10000});
+}
 </script>
 </body>
 </html>
